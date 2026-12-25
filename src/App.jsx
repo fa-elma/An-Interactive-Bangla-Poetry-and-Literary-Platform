@@ -26,6 +26,7 @@ import OrdersModal from './components/OrdersModal';
 import AuthModal from './components/AuthModal';
 import AdminDashboard from './components/AdminDashboard';
 import SubscriptionSection from './components/SubscriptionSection';
+import SettingsSection from './components/SettingsSection';
 import Footer from './components/Footer';
 import {
   INITIAL_WORKS,
@@ -34,6 +35,7 @@ import {
   INITIAL_SUBSCRIPTIONS,
   FEATURED_AUTHORS,
   toBanglaNumber,
+  getTrialStatus,
 } from './data/literaryData';
 
 export default function App() {
@@ -125,7 +127,15 @@ export default function App() {
   const skipNextSyncRef = useRef(false);
 
   // UI Navigation & Filter State
-  const [activeTab, setActiveTab] = useState('explore'); // 'explore' | 'bookshop' | 'submit' | 'bookmarks' | 'admin'
+  const [activeTab, setActiveTab] = useState('explore'); // 'explore' | 'bookshop' | 'subscriptions' | 'submit' | 'bookmarks' | 'settings' | 'admin'
+  const [readerPrefs, setReaderPrefs] = useState(() => {
+    try {
+      const saved = localStorage.getItem('sahityakanon_reader_prefs_v1');
+      return saved ? JSON.parse(saved) : { theme: 'sepia', fontSize: 19 };
+    } catch {
+      return { theme: 'sepia', fontSize: 19 };
+    }
+  });
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [authorFilter, setAuthorFilter] = useState('');
@@ -145,7 +155,24 @@ export default function App() {
       .then((data) => {
         if (!mounted || !data.ok) return;
         skipNextSyncRef.current = true;
-        if (Array.isArray(data.users) && data.users.length > 0) setUsers(data.users);
+        if (Array.isArray(data.users) && data.users.length > 0) {
+          setUsers(data.users);
+          setCurrentUser((prev) => {
+            if (!prev) return null;
+            const matched = data.users.find(
+              (u) =>
+                u.id === prev.id ||
+                u.email?.toLowerCase() === prev.email?.toLowerCase()
+            );
+            return matched
+              ? {
+                  ...prev,
+                  ...matched,
+                  trialStartedAt: matched.trialStartedAt || prev.trialStartedAt || '',
+                }
+              : prev;
+          });
+        }
         if (Array.isArray(data.works) && data.works.length > 0) setWorks(data.works);
         if (Array.isArray(data.books) && data.books.length > 0) setBooks(data.books);
         if (Array.isArray(data.orders)) setOrders(data.orders);
@@ -208,6 +235,10 @@ export default function App() {
     localStorage.setItem('sahityakanon_likes_v1', JSON.stringify(likedIds));
   }, [likedIds]);
 
+  useEffect(() => {
+    localStorage.setItem('sahityakanon_reader_prefs_v1', JSON.stringify(readerPrefs));
+  }, [readerPrefs]);
+
   // Authentication Handlers
   const handleLogin = async (email, password) => {
     try {
@@ -234,52 +265,6 @@ export default function App() {
       return {
         ok: false,
         message: 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। অনুগ্রহ করে আবার চেষ্টা করুন।',
-      };
-    }
-    const { password: _pwd, ...safeUser } = found;
-    setCurrentUser(safeUser);
-    return { ok: true, user: safeUser };
-  };
-
-  const handleAdminLogin = async (email, password) => {
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.user?.role !== 'admin') {
-          return {
-            ok: false,
-            message:
-              'প্রবেশাধিকার সংরক্ষিত: এই অ্যাকাউন্টের অ্যাডমিন প্যানেলে প্রবেশের অনুমতি নেই।',
-          };
-        }
-        setCurrentUser(data.user);
-        return { ok: true, user: data.user };
-      }
-    } catch {
-      // Fallback to local users array if offline
-    }
-
-    const found = users.find(
-      (u) =>
-        u.email.toLowerCase() === String(email || '').trim().toLowerCase() &&
-        u.password === String(password || '')
-    );
-    if (!found) {
-      return {
-        ok: false,
-        message: 'অ্যাডমিন ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।',
-      };
-    }
-    if (found.role !== 'admin') {
-      return {
-        ok: false,
-        message:
-          'প্রবেশাধিকার সংরক্ষিত: এই অ্যাকাউন্টের অ্যাডমিন প্যানেলে প্রবেশের অনুমতি নেই।',
       };
     }
     const { password: _pwd, ...safeUser } = found;
@@ -326,6 +311,7 @@ export default function App() {
         month: 'long',
         day: 'numeric',
       }),
+      trialStartedAt: new Date().toISOString(),
     };
     setUsers((prev) => [newUser, ...prev]);
     const { password: _pwd, ...safeUser } = newUser;
@@ -482,7 +468,7 @@ export default function App() {
     setUsers((prev) => prev.filter((u) => u.id !== userId));
   };
 
-  // Subscription Handlers
+  // Subscription & 3-Day Free Trial Handlers
   const activeSubscription = useMemo(() => {
     if (!currentUser) return null;
     return (
@@ -494,6 +480,52 @@ export default function App() {
       ) || null
     );
   }, [subscriptions, currentUser]);
+
+  const trialStatus = useMemo(() => getTrialStatus(currentUser), [currentUser]);
+
+  const hasStoryBookAccess = useMemo(
+    () =>
+      currentUser?.role === 'admin' ||
+      Boolean(activeSubscription) ||
+      trialStatus.isActive,
+    [currentUser, activeSubscription, trialStatus]
+  );
+
+  const handleStartFreeTrial = () => {
+    if (!currentUser) {
+      openAuthModal(
+        'register',
+        '৩ দিনের ফ্রি ট্রায়াল চালু করতে অনুগ্রহ করে লগইন অথবা নতুন অ্যাকাউন্ট তৈরি করুন।'
+      );
+      return;
+    }
+    if (currentUser.trialStartedAt) return;
+    const startedAt = new Date().toISOString();
+    setCurrentUser((prev) =>
+      prev ? { ...prev, trialStartedAt: startedAt } : prev
+    );
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === currentUser.id ||
+        u.email?.toLowerCase() === currentUser.email?.toLowerCase()
+          ? { ...u, trialStartedAt: startedAt }
+          : u
+      )
+    );
+  };
+
+  const handleUpdateProfile = ({ name, bio }) => {
+    if (!currentUser) return;
+    setCurrentUser((prev) => (prev ? { ...prev, name, bio } : prev));
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === currentUser.id ||
+        u.email?.toLowerCase() === currentUser.email?.toLowerCase()
+          ? { ...u, name, bio }
+          : u
+      )
+    );
+  };
 
   const handleSubscribe = (newSub) => {
     setSubscriptions((prev) => [
@@ -630,6 +662,7 @@ export default function App() {
         onOpenOrders={() => setIsOrdersOpen(true)}
         currentUser={currentUser}
         activeSubscription={activeSubscription}
+        trialStatus={trialStatus}
         onOpenAuth={(mode) => openAuthModal(mode)}
         onLogout={handleLogout}
       />
@@ -646,6 +679,7 @@ export default function App() {
               onNavigate={(tab) => setActiveTab(tab)}
               featuredWork={featuredWork}
               onReadWork={(work) => setReadingWorkId(work.id)}
+              hasStoryBookAccess={hasStoryBookAccess}
             />
 
             {/* Main Literary Reading Feed */}
@@ -792,6 +826,7 @@ export default function App() {
                       isLiked={likedIds.includes(work.id)}
                       onToggleBookmark={handleToggleBookmark}
                       isBookmarked={bookmarks.includes(work.id)}
+                      hasStoryBookAccess={hasStoryBookAccess}
                       onDelete={
                         currentUser?.role === 'admin' ||
                         (work.isUserSubmitted &&
@@ -943,6 +978,16 @@ export default function App() {
             cart={cart}
             onAddToCart={handleAddToCart}
             onOpenCart={() => setIsCartOpen(true)}
+            currentUser={currentUser}
+            hasStoryBookAccess={hasStoryBookAccess}
+            trialStatus={trialStatus}
+            activeSubscription={activeSubscription}
+            onStartFreeTrial={handleStartFreeTrial}
+            onOpenAuth={(mode, msg) => openAuthModal(mode, msg)}
+            onGoToSubscriptions={() => {
+              setActiveTab('subscriptions');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 
@@ -951,6 +996,8 @@ export default function App() {
             currentUser={currentUser}
             subscriptions={subscriptions}
             activeSubscription={activeSubscription}
+            trialStatus={trialStatus}
+            onStartFreeTrial={handleStartFreeTrial}
             onSubscribe={handleSubscribe}
             onCancelSubscription={handleCancelSubscription}
             onOpenAuth={(mode, msg) => openAuthModal(mode, msg)}
@@ -1022,6 +1069,7 @@ export default function App() {
                     isLiked={likedIds.includes(work.id)}
                     onToggleBookmark={handleToggleBookmark}
                     isBookmarked={bookmarks.includes(work.id)}
+                    hasStoryBookAccess={hasStoryBookAccess}
                     onDelete={
                       currentUser?.role === 'admin' ? handleDeleteWork : null
                     }
@@ -1032,10 +1080,34 @@ export default function App() {
           </section>
         )}
 
+        {activeTab === 'settings' && (
+          <SettingsSection
+            key={currentUser?.id || 'guest'}
+            currentUser={currentUser}
+            activeSubscription={activeSubscription}
+            trialStatus={trialStatus}
+            ordersCount={orders.length}
+            readerPrefs={readerPrefs}
+            onUpdateReaderPrefs={setReaderPrefs}
+            onUpdateProfile={handleUpdateProfile}
+            onStartFreeTrial={handleStartFreeTrial}
+            onOpenAuth={(mode, msg) => openAuthModal(mode, msg)}
+            onLogout={handleLogout}
+            onOpenOrders={() => setIsOrdersOpen(true)}
+            onNavigate={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onEnterAdminDashboard={() => {
+              setActiveTab('admin');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
         {activeTab === 'admin' && (
           <AdminDashboard
             currentUser={currentUser}
-            onAdminLogin={handleAdminLogin}
             works={works}
             books={books}
             orders={orders}
@@ -1055,6 +1127,10 @@ export default function App() {
             onUpdateSubscriptionStatus={handleUpdateSubscriptionStatus}
             onDeleteSubscription={handleDeleteSubscription}
             onResetDatabase={handleResetDatabase}
+            onBackToSettings={() => {
+              setActiveTab('settings');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
       </main>
@@ -1069,6 +1145,17 @@ export default function App() {
           onToggleBookmark={handleToggleBookmark}
           isBookmarked={bookmarks.includes(activeReadingWork.id)}
           onAddComment={handleAddComment}
+          currentUser={currentUser}
+          hasStoryBookAccess={hasStoryBookAccess}
+          activeSubscription={activeSubscription}
+          trialStatus={trialStatus}
+          readerPrefs={readerPrefs}
+          onStartFreeTrial={handleStartFreeTrial}
+          onOpenAuth={(mode, msg) => openAuthModal(mode, msg)}
+          onGoToSubscriptions={() => {
+            setActiveTab('subscriptions');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
         />
       )}
 
@@ -1097,6 +1184,7 @@ export default function App() {
 
       {/* Authentication Modal (Login & Registration) */}
       <AuthModal
+        key={`${isAuthModalOpen}-${authModalMode}`}
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         onLogin={handleLogin}

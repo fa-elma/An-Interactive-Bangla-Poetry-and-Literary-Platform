@@ -11,14 +11,24 @@ import {
   Building2,
   FileText,
   Award,
+  Lock,
+  Crown,
+  LogIn,
 } from 'lucide-react';
-import { BOOK_GENRES, toBanglaNumber } from '../data/literaryData';
+import { BOOK_GENRES, toBanglaNumber, FREE_TRIAL_DAYS } from '../data/literaryData';
 
 export default function BookShopSection({
   books,
   cart,
   onAddToCart,
   onOpenCart,
+  currentUser,
+  hasStoryBookAccess = true,
+  trialStatus,
+  activeSubscription,
+  onStartFreeTrial,
+  onOpenAuth,
+  onGoToSubscriptions,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState('সকল বই');
@@ -263,7 +273,11 @@ export default function BookShopSection({
                       onClick={() => setSelectedBook(book)}
                       className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-[#C89D54] bg-white hover:bg-[#F3ECE1] text-[#1E1B18] text-xs font-bold transition-colors cursor-pointer"
                     >
-                      <BookOpen className="w-3.5 h-3.5 text-[#9E2A2B]" />
+                      {hasStoryBookAccess ? (
+                        <BookOpen className="w-3.5 h-3.5 text-[#9E2A2B]" />
+                      ) : (
+                        <Lock className="w-3.5 h-3.5 text-[#9E2A2B]" />
+                      )}
                       <span>একটু পড়ুন</span>
                     </button>
 
@@ -361,14 +375,78 @@ export default function BookShopSection({
                 </div>
               </div>
 
-              {/* Sample Excerpt Box */}
-              <div className="p-5 rounded-2xl bg-[#FAF3E3] border border-[#DFC9A6] space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#9E2A2B]">
-                  📖 বইয়ের ভেতর থেকে নির্বাচিত অংশ:
+              {/* Sample Excerpt Box (Gated by 3-Day Free Trial or Subscription) */}
+              <div className="p-5 rounded-2xl bg-[#FAF3E3] border border-[#DFC9A6] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#9E2A2B]">
+                    📖 বইয়ের ভেতর থেকে নির্বাচিত অংশ:
+                  </span>
+                  {hasStoryBookAccess &&
+                    currentUser?.role !== 'admin' &&
+                    !activeSubscription &&
+                    trialStatus?.isActive && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#F3C663]/40 text-[#78350F] text-[11px] font-bold">
+                        ✨ ৩ দিনের ফ্রি ট্রায়াল ({toBanglaNumber(trialStatus.daysLeft)} দিন বাকি)
+                      </span>
+                    )}
                 </div>
-                <blockquote className="text-base text-[#241E18] leading-relaxed whitespace-pre-line italic">
-                  “{selectedBook.excerpt || selectedBook.description}”
-                </blockquote>
+
+                {hasStoryBookAccess ? (
+                  <blockquote className="text-base text-[#241E18] leading-relaxed whitespace-pre-line italic">
+                    “{selectedBook.excerpt || selectedBook.description}”
+                  </blockquote>
+                ) : (
+                  <div className="space-y-4">
+                    <blockquote className="text-sm text-[#5E544C] leading-relaxed italic opacity-75">
+                      “{(selectedBook.excerpt || selectedBook.description).slice(0, 65)}...”
+                    </blockquote>
+                    <div className="p-4 rounded-xl bg-[#FDFBF7] border-2 border-[#C89D54] space-y-3 text-center">
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2E5A44]/15 text-[#2E5A44] text-xs font-bold">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>গল্প ও বই পড়তে সাবস্ক্রিপশন বা ৩ দিনের ফ্রি ট্রায়াল প্রয়োজন</span>
+                      </div>
+                      <p className="text-xs text-[#5E544C]">
+                        বইটি ঝুড়িতে নিয়ে কিনতে পারবেন, তবে অনলাইন পাঠাংশ পড়তে প্রথম {toBanglaNumber(FREE_TRIAL_DAYS)} দিন ফ্রি ট্রায়াল চালু করুন অথবা সাবস্ক্রিপশন নিন।
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2.5">
+                        {!currentUser ? (
+                          <button
+                            onClick={() => {
+                              setSelectedBook(null);
+                              onOpenAuth?.(
+                                'register',
+                                `বই ও গল্প পড়ার জন্য প্রথম ${toBanglaNumber(FREE_TRIAL_DAYS)} দিন সম্পূর্ণ ফ্রি ট্রায়াল! লগইন বা নিবন্ধন করুন।`
+                              );
+                            }}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2E5A44] hover:bg-[#234735] text-white text-xs font-bold cursor-pointer"
+                          >
+                            <LogIn className="w-3.5 h-3.5 text-[#F3C663]" />
+                            <span>লগইন করে ৩ দিন ফ্রি পড়ুন</span>
+                          </button>
+                        ) : !trialStatus?.hasStarted ? (
+                          <button
+                            onClick={onStartFreeTrial}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2E5A44] hover:bg-[#234735] text-white text-xs font-extrabold cursor-pointer"
+                          >
+                            <Sparkles className="w-3.5 h-3.5 text-[#F3C663]" />
+                            <span>এখনই ৩ দিনের ফ্রি ট্রায়াল চালু করুন</span>
+                          </button>
+                        ) : null}
+
+                        <button
+                          onClick={() => {
+                            setSelectedBook(null);
+                            onGoToSubscriptions?.();
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#9E2A2B] hover:bg-[#7D2021] text-white text-xs font-bold cursor-pointer"
+                        >
+                          <Crown className="w-3.5 h-3.5 text-[#F3C663]" />
+                          <span>সাবস্ক্রিপশন প্ল্যান দেখুন</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Modal Footer CTA */}

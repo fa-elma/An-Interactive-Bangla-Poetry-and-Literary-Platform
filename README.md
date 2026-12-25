@@ -50,15 +50,20 @@ Readers can explore Bangla poetry (*কবিতা*), epistolary letters (*প�
   - Delivery zone calculation (Inside Dhaka `৳ 60` / Outside Dhaka `৳ 100`).
   - Payment options: Cash on Delivery, bKash, and Nagad, generating an instant order receipt and saving orders to D1.
 
-### 4. Weekly, Monthly & Yearly Subscriptions (`SubscriptionSection.jsx`)
+### 4. Weekly, Monthly & Yearly Subscriptions + 3-Day Free Trial (`SubscriptionSection.jsx`)
 - **Three Membership Plans:**
   - **Weekly Reader Pass (`সাপ্তাহিক পাঠক পাস`):** `৳ 49 / 7 days` — 10% member discount on bookshop orders.
   - **Monthly Literary Membership (`মাসিক সাহিত্যিক সদস্যপদ`):** `৳ 149 / 30 days` — 15% member discount & priority author publishing.
   - **Yearly Patron Pass (`বাৎসরিক পৃষ্ঠপোষক পাস`):** `৳ 1,199 / 365 days` — 25% member discount & free nationwide delivery on book orders.
+- **3-Day Free Trial & Story/Book Reading Gate (`WorkCard.jsx`, `ReaderModal.jsx`, `BookShopSection.jsx`):**
+  - Poetry (`কবিতা`) and Letters (`পত্র`) remain freely readable for all visitors.
+  - Stories (`গল্প`) and Books (`বই` literary works & `একটু পড়ুন` book excerpts) require an active subscription or the **3-day (72-hour) free trial** (`trial_started_at` persisted in D1 `users` table + `localStorage`).
+  - Newly registered accounts start their 3-day free trial automatically, and existing writers can activate their 3-day free trial with one click from the reader gate, Subscriptions page, or Settings.
 - **Integrated Cart Perks & Checkout:** Supports bKash, Nagad, Rocket, and Card payment inputs, generates an instant membership receipt, persists subscriptions to D1, and automatically applies member discounts and free delivery inside `CartDrawer.jsx`.
 
-### 5. Secured Admin Panel (`AdminDashboard.jsx`)
-- **Role-Protected Access Gate:** Requires signing in with an account where `role === 'admin'`. Standard writer accounts are blocked from administrative access.
+### 5. Unified Settings & Merged Admin Panel (`SettingsSection.jsx`, `AdminDashboard.jsx`)
+- **Unified Interface:** Users and administrators share a single clean interface and login flow. There is no separate public Admin tab or standalone admin login wall in the main navbar.
+- **Role-Conditional Admin Entry:** Logged-in users access **সেটিংস (Settings)** from the navigation bar or Hamburger menu (`☰`) to edit their profile, view trial/subscription status, and set reader defaults. Only when `currentUser.role === 'admin'`, Settings displays the **"অ্যাডমিন ড্যাশবোর্ডে প্রবেশ করুন" (Enter Admin Dashboard)** card.
 - **Content Moderation:** View all works, toggle **Featured** status (highlighted in the Hero section), **Approve/Hide** works, preview, or delete entries.
 - **Bookstore Inventory:** Add new books directly to the store catalog or remove existing ones.
 - **Order & Subscription Management:** Update customer order statuses (`প্রক্রিয়াধীন`, `প্যাকেজিং চলছে`, `কুরিয়ারে পাঠানো হয়েছে`, `ডেলিভারি সম্পন্ন`, `বাতিল`) and manage member subscriptions (`সক্রিয়`, `মেয়াদোত্তীর্ণ`, `বাতিল`) with revenue KPI tracking.
@@ -108,7 +113,7 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                         Browser (React 19 SPA)                          │
 │  • Hero & Literary Feed   • ReaderModal   • Bookshop & CartDrawer       │
-│  • Subscriptions (W/M/Y)  • SubmitWork    • AdminDashboard              │
+│  • Subscriptions (W/M/Y)  • SubmitWork    • Settings → AdminDashboard   │
 └───────────────────────────────┬─────────────────────────────────────────┘
                                 │
              Static Assets      │     API Requests (/api/*)
@@ -148,8 +153,8 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
 4. **Book Purchasing Workflow:**
    - Users preview book excerpts, add books to `CartDrawer`, apply discount coupons (`BOIMELA20` / `SAHITYA10`), choose delivery zone and payment method, and place an order.
    - Orders are persisted to the D1 `orders` table and viewable under **অর্ডার** in the header and **বইয়ের অর্ডারসমূহ** in the Admin Dashboard.
-5. **Admin Moderation Workflow:**
-   - Navigating to **অ্যাডমিন প্যানেল** renders a dedicated login form unless logged in as an `admin`.
+5. **Unified Settings & Admin Moderation Workflow:**
+   - Logged-in users open **সেটিংস** (`SettingsSection.jsx`) to manage their profile, 3-day trial, and reader preferences; accounts with `role === 'admin'` see **"অ্যাডমিন ড্যাশবোর্ডে প্রবেশ করুন"** to enter `AdminDashboard.jsx`.
    - Changes to work visibility (`approved`/`hidden`), featured flag, bookstore inventory, order delivery statuses, and user roles sync directly to Cloudflare D1.
 6. **GitHub → Cloudflare CI/CD Deployment Workflow:**
    - Every push to the `main` branch triggers Cloudflare Workers Builds (`npm run build` followed by `npx wrangler deploy`), bundling `dist/client` static assets and `worker/index.js` with the `DB` D1 binding.
@@ -158,8 +163,8 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
 
 ## Database Schema & API Endpoints
 
-### D1 Tables (`migrations/0001_init.sql`, `migrations/0002_subscriptions.sql`)
-- **`users`**: `id`, `name`, `email` (unique), `password`, `role` (`admin` | `writer`), `bio`, `joined_date`
+### D1 Tables (`migrations/0001_init.sql`, `migrations/0002_subscriptions.sql`, `migrations/0003_trial.sql`)
+- **`users`**: `id`, `name`, `email` (unique), `password`, `role` (`admin` | `writer`), `bio`, `joined_date`, `trial_started_at`
 - **`works`**: `id`, `title`, `author`, `author_id`, `author_email`, `author_role`, `category`, `recipient`, `location_date`, `book_price`, `publisher`, `pages`, `date`, `read_time`, `likes`, `views`, `featured`, `status` (`approved` | `hidden`), `is_user_submitted`, `tags_json`, `cover_image`, `excerpt`, `content`, `comments_json`, `sort_order`
 - **`books`**: `id`, `title`, `author`, `category`, `price`, `original_price`, `rating`, `reviews_count`, `publisher`, `pages`, `edition`, `binding`, `badge`, `accent_color`, `cover_image`, `description`, `excerpt`, `in_stock`, `is_user_submitted`, `sort_order`
 - **`orders`**: `order_id`, `date`, `customer_name`, `phone`, `address`, `payment_method`, `status`, `items_json`, `subtotal`, `discount_amount`, `delivery_charge`, `grand_total`, `sort_order`
@@ -181,7 +186,8 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
 ```text
 ├── migrations/
 │   ├── 0001_init.sql              # D1 SQLite core schema
-│   └── 0002_subscriptions.sql     # D1 SQLite subscriptions table migration
+│   ├── 0002_subscriptions.sql     # D1 SQLite subscriptions table migration
+│   └── 0003_trial.sql             # D1 SQLite 3-day free trial column migration
 ├── public/
 │   └── favicon.svg                # Platform SVG icon
 ├── server/                        # Standalone local Node JSON fallback server
@@ -198,7 +204,8 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
 │   │   ├── HeroSection.jsx        # Hero banner & featured work spotlight
 │   │   ├── Navbar.jsx             # Navigation, cart badge & hamburger menu
 │   │   ├── OrdersModal.jsx        # Customer order status tracker
-│   │   ├── ReaderModal.jsx        # Customizable reader + audio + comments
+│   │   ├── ReaderModal.jsx        # Customizable reader + trial gate + audio
+│   │   ├── SettingsSection.jsx    # Unified user settings + admin entry
 │   │   ├── SubmitWorkSection.jsx  # Authenticated submission form + live preview
 │   │   ├── SubscriptionSection.jsx # Weekly, Monthly & Yearly membership checkout
 │   │   └── WorkCard.jsx           # Poetry, letter, story & book cards

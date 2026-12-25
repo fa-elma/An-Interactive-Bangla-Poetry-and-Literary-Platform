@@ -64,7 +64,8 @@ async function ensureSchema(db) {
       password TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'writer',
       bio TEXT DEFAULT '',
-      joined_date TEXT DEFAULT ''
+      joined_date TEXT DEFAULT '',
+      trial_started_at TEXT DEFAULT ''
     )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS works (
       id TEXT PRIMARY KEY,
@@ -150,6 +151,14 @@ async function ensureSchema(db) {
       sort_order INTEGER NOT NULL DEFAULT 0
     )`),
   ]);
+
+  try {
+    await db
+      .prepare("ALTER TABLE users ADD COLUMN trial_started_at TEXT DEFAULT ''")
+      .run();
+  } catch {
+    // Column trial_started_at already exists
+  }
 }
 
 function buildWorkInsertStmt(db, w, index) {
@@ -291,9 +300,18 @@ async function seedIfEmpty(db, forceReset = false) {
       ...INITIAL_USERS.map((u) =>
         db
           .prepare(
-            'INSERT INTO users (id, name, email, password, role, bio, joined_date) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO users (id, name, email, password, role, bio, joined_date, trial_started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
           )
-          .bind(u.id, u.name, u.email.toLowerCase(), u.password, u.role, u.bio || '', u.joinedDate || '')
+          .bind(
+            u.id,
+            u.name,
+            u.email.toLowerCase(),
+            u.password,
+            u.role,
+            u.bio || '',
+            u.joinedDate || '',
+            u.trialStartedAt || ''
+          )
       ),
       ...INITIAL_WORKS.map((w, i) => buildWorkInsertStmt(db, { ...w, status: 'approved' }, i)),
       ...INITIAL_BOOKS.map((b, i) => buildBookInsertStmt(db, { ...b, inStock: true }, i)),
@@ -310,9 +328,18 @@ async function seedIfEmpty(db, forceReset = false) {
       ...INITIAL_USERS.map((u) =>
         db
           .prepare(
-            'INSERT OR IGNORE INTO users (id, name, email, password, role, bio, joined_date) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            'INSERT OR IGNORE INTO users (id, name, email, password, role, bio, joined_date, trial_started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
           )
-          .bind(u.id, u.name, u.email.toLowerCase(), u.password, u.role, u.bio || '', u.joinedDate || '')
+          .bind(
+            u.id,
+            u.name,
+            u.email.toLowerCase(),
+            u.password,
+            u.role,
+            u.bio || '',
+            u.joinedDate || '',
+            u.trialStartedAt || ''
+          )
       ),
       ...INITIAL_WORKS.map((w, i) => buildWorkInsertStmt(db, { ...w, status: 'approved' }, i)),
       ...INITIAL_BOOKS.map((b, i) => buildBookInsertStmt(db, { ...b, inStock: true }, i)),
@@ -333,7 +360,7 @@ async function seedIfEmpty(db, forceReset = false) {
 async function fetchAllFromDb(db) {
   await seedIfEmpty(db, false);
   const [usersRes, worksRes, booksRes, ordersRes, subsRes] = await db.batch([
-    db.prepare('SELECT id, name, email, role, bio, joined_date FROM users'),
+    db.prepare('SELECT id, name, email, role, bio, joined_date, trial_started_at FROM users'),
     db.prepare('SELECT * FROM works ORDER BY sort_order ASC'),
     db.prepare('SELECT * FROM books ORDER BY sort_order ASC'),
     db.prepare('SELECT * FROM orders ORDER BY sort_order ASC'),
@@ -347,6 +374,7 @@ async function fetchAllFromDb(db) {
     role: u.role,
     bio: u.bio,
     joinedDate: u.joined_date,
+    trialStartedAt: u.trial_started_at || '',
   }));
 
   const works = (worksRes.results || []).map((w) => ({
@@ -482,7 +510,7 @@ export default {
             stmts.push(
               db
                 .prepare(
-                  'INSERT INTO users (id, name, email, password, role, bio, joined_date) VALUES (?, ?, ?, ?, ?, ?, ?)'
+                  'INSERT INTO users (id, name, email, password, role, bio, joined_date, trial_started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
                 )
                 .bind(
                   String(u.id),
@@ -491,7 +519,8 @@ export default {
                   String(preservedPwd),
                   String(u.role || 'writer'),
                   String(u.bio || ''),
-                  String(u.joinedDate || '')
+                  String(u.joinedDate || ''),
+                  String(u.trialStartedAt || '')
                 )
             );
           }
@@ -573,6 +602,7 @@ export default {
             role: found.role,
             bio: found.bio,
             joinedDate: found.joined_date,
+            trialStartedAt: found.trial_started_at || '',
           },
         });
       }
@@ -620,11 +650,12 @@ export default {
             month: 'long',
             day: 'numeric',
           }),
+          trialStartedAt: new Date().toISOString(),
         };
 
         await db
           .prepare(
-            'INSERT INTO users (id, name, email, password, role, bio, joined_date) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO users (id, name, email, password, role, bio, joined_date, trial_started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
           )
           .bind(
             newUser.id,
@@ -633,7 +664,8 @@ export default {
             String(password),
             newUser.role,
             newUser.bio,
-            newUser.joinedDate
+            newUser.joinedDate,
+            newUser.trialStartedAt
           )
           .run();
 

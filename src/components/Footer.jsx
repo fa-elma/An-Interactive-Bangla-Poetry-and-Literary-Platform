@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Feather, Heart, BookOpen, PenTool, Library, Send, Check, Crown } from 'lucide-react';
+import { Feather, Heart, BookOpen, PenTool, Library, Send, Check, Crown, Settings } from 'lucide-react';
 
 export default function Footer({ onNavigate, onSelectCategory }) {
   const [email, setEmail] = useState('');
@@ -111,6 +111,15 @@ export default function Footer({ onNavigate, onSelectCategory }) {
                 >
                   <Heart className="w-4 h-4 text-[#9E2A2B]" />
                   <span>আমার সংরক্ষিত পাঠতালিকা</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  onClick={() => onNavigate('settings')}
+                  className="inline-flex items-center gap-2 hover:text-[#F3C663] transition-colors cursor-pointer"
+                >
+                  <Settings className="w-4 h-4 text-[#F3C663]" />
+                  <span>সেটিংস ও অ্যাকাউন্ট</span>
                 </button>
               </li>
             </ul>

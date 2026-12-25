@@ -15,11 +15,9 @@ import {
   RefreshCw,
   Search,
   Eye,
-  EyeOff,
   Lock,
-  Mail,
-  AlertCircle,
   Crown,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   BOOK_GENRES,
@@ -29,7 +27,6 @@ import {
 
 export default function AdminDashboard({
   currentUser,
-  onAdminLogin,
   works,
   books,
   orders,
@@ -49,16 +46,10 @@ export default function AdminDashboard({
   onUpdateSubscriptionStatus,
   onDeleteSubscription,
   onResetDatabase,
+  onBackToSettings,
 }) {
   const [adminSubTab, setAdminSubTab] = useState('works'); // 'works' | 'books' | 'orders' | 'subscriptions' | 'users'
   const [searchQuery, setSearchQuery] = useState('');
-
-  // Secured Admin Login Form state
-  const [adminEmail, setAdminEmail] = useState('');
-  const [adminPassword, setAdminPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [authError, setAuthError] = useState('');
-  const [authLoading, setAuthLoading] = useState(false);
 
   // New Book Form state inside Admin Panel
   const [showAddBookForm, setShowAddBookForm] = useState(false);
@@ -74,124 +65,27 @@ export default function AdminDashboard({
   const [bookDesc, setBookDesc] = useState('');
   const [bookExcerpt, setBookExcerpt] = useState('');
 
-  const handleAdminAuthSubmit = async (e) => {
-    e.preventDefault();
-    setAuthError('');
-    setAuthLoading(true);
-    try {
-      const res = await onAdminLogin(adminEmail, adminPassword);
-      if (!res.ok) {
-        setAuthError(res.message || 'অ্যাডমিন ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।');
-      } else if (res.user?.role !== 'admin') {
-        setAuthError(
-          'প্রবেশাধিকার সংরক্ষিত: এই অ্যাকাউন্টের অ্যাডমিন প্যানেলে প্রবেশের অনুমতি নেই।'
-        );
-      } else {
-        setAdminEmail('');
-        setAdminPassword('');
-      }
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
-  // Secured Admin Access Gate: Require authenticated user with role === 'admin'
+  // Guard: Only accessible by authenticated admin via Settings
   if (!currentUser || currentUser.role !== 'admin') {
     return (
-      <section className="max-w-md mx-auto px-4 sm:px-6 py-16">
-        <div className="rounded-3xl bg-[#FDFBF7] border-2 border-[#D8CBB8] overflow-hidden shadow-xl">
-          <div className="px-6 py-6 bg-gradient-to-r from-[#1E1B18] to-[#1F4E5B] text-white text-center space-y-2">
-            <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 text-[#F3C663] flex items-center justify-center mx-auto shadow-md">
-              <Lock className="w-7 h-7" />
-            </div>
-            <span className="inline-block px-3 py-0.5 rounded-full bg-[#9E2A2B] text-white text-[11px] font-bold">
-              সুরক্ষিত প্রশাসনিক প্রবেশদ্বার
-            </span>
-            <h1 className="font-heading text-2xl font-extrabold">
-              অ্যাডমিন প্যানেল লগইন
-            </h1>
-            <p className="text-xs text-white/80">
-              শুধুমাত্র অনুমোদিত প্রশাসকের (Admin) ইমেইল ও পাসওয়ার্ড দিয়ে প্রবেশ করুন
-            </p>
+      <section className="max-w-lg mx-auto px-4 sm:px-6 py-16 text-center">
+        <div className="rounded-3xl bg-[#FDFBF7] border-2 border-[#D8CBB8] p-8 space-y-4 shadow-xl">
+          <div className="w-14 h-14 rounded-2xl bg-[#9E2A2B]/10 text-[#9E2A2B] flex items-center justify-center mx-auto">
+            <Lock className="w-7 h-7" />
           </div>
-
-          <form onSubmit={handleAdminAuthSubmit} className="p-6 sm:p-8 space-y-4">
-            {currentUser && currentUser.role !== 'admin' && !authError && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>
-                  আপনি বর্তমানে সাধারণ লেখক ({currentUser.name}) হিসেবে লগইন আছেন। অ্যাডমিন প্যানেলের জন্য অ্যাডমিন ক্রেডেনশিয়াল প্রয়োজন।
-                </span>
-              </div>
-            )}
-
-            {authError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{authError}</span>
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-bold text-[#2B2622] mb-1.5">
-                অ্যাডমিন ইমেইল *
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[#7A6F66] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  autoComplete="username"
-                  value={adminEmail}
-                  onChange={(e) => setAdminEmail(e.target.value)}
-                  placeholder="অ্যাডমিন ইমেইল লিখুন"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#D8CBB8] bg-[#FAF6F0] text-sm focus:outline-none focus:border-[#9E2A2B]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[#2B2622] mb-1.5">
-                অ্যাডমিন পাসওয়ার্ড *
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#7A6F66] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="current-password"
-                  value={adminPassword}
-                  onChange={(e) => setAdminPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#D8CBB8] bg-[#FAF6F0] text-sm focus:outline-none focus:border-[#9E2A2B]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7A6F66] hover:text-[#1E1B18] cursor-pointer"
-                >
-                  {showPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={authLoading}
-              className="w-full py-3.5 rounded-xl bg-[#1F4E5B] hover:bg-[#163A44] text-white font-heading font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
-            >
-              <ShieldCheck className="w-4 h-4 text-[#F3C663]" />
-              <span>
-                {authLoading
-                  ? 'যাচাই করা হচ্ছে...'
-                  : 'নিরাপদভাবে অ্যাডমিন প্যানেলে প্রবেশ করুন'}
-              </span>
-            </button>
-          </form>
+          <h1 className="font-heading text-2xl font-extrabold text-[#1E1B18]">
+            প্রবেশাধিকার সংরক্ষিত
+          </h1>
+          <p className="text-sm text-[#5E544C]">
+            অ্যাডমিন ড্যাশবোর্ডে প্রবেশের জন্য অনুমোদিত অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন করে সেটিংস থেকে প্রবেশ করতে হবে।
+          </p>
+          <button
+            onClick={onBackToSettings}
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#9E2A2B] hover:bg-[#7D2021] text-white text-xs font-bold cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>সেটিংসে ফিরে যান</span>
+          </button>
         </div>
       </section>
     );
@@ -302,6 +196,15 @@ export default function AdminDashboard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {onBackToSettings && (
+            <button
+              onClick={onBackToSettings}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F3C663] hover:bg-white text-[#1E1B18] text-xs font-extrabold transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>সেটিংসে ফিরুন</span>
+            </button>
+          )}
           <button
             onClick={handleExportDatabase}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition-colors cursor-pointer"

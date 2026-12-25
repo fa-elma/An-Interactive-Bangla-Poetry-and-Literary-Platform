@@ -10,7 +10,7 @@ import {
   Library,
   Crown,
 } from 'lucide-react';
-import { toBanglaNumber } from '../data/literaryData';
+import { toBanglaNumber, requiresSubscriptionToRead } from '../data/literaryData';
 
 export default function HeroSection({
   worksCount,
@@ -19,6 +19,7 @@ export default function HeroSection({
   onNavigate,
   featuredWork,
   onReadWork,
+  hasStoryBookAccess = true,
 }) {
   return (
     <section className="relative overflow-hidden border-b border-[#E5DCCB] bg-gradient-to-b from-[#F5EFE6] via-[#FAF6F0] to-[#FAF6F0]">
@@ -151,7 +152,9 @@ export default function HeroSection({
                   </div>
 
                   <blockquote className="p-4 rounded-xl bg-[#F6EFE2]/90 border-l-4 border-[#9E2A2B] text-[#2B2622] text-base leading-relaxed whitespace-pre-line font-normal">
-                    {featuredWork.content.split('\n').slice(0, 6).join('\n')}
+                    {requiresSubscriptionToRead(featuredWork.category) && !hasStoryBookAccess
+                      ? `${(featuredWork.excerpt || featuredWork.content).slice(0, 110)}... (গল্প ও বই সম্পূর্ণ পড়তে ৩ দিন ফ্রি ট্রায়াল বা সাবস্ক্রিপশন নিন)`
+                      : featuredWork.content.split('\n').slice(0, 6).join('\n')}
                   </blockquote>
 
                   <div className="flex items-center justify-between pt-2">

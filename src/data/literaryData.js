@@ -13,6 +13,59 @@ export function createSubscriptionId() {
   return `SUB-${String(Date.now()).slice(-6)}`;
 }
 
+export const FREE_TRIAL_DAYS = 3;
+export const FREE_TRIAL_MS = FREE_TRIAL_DAYS * 24 * 60 * 60 * 1000;
+
+export function requiresSubscriptionToRead(category) {
+  return category === 'গল্প' || category === 'বই';
+}
+
+export function getTrialStatus(user, nowMs = Date.now()) {
+  if (!user || !user.trialStartedAt) {
+    return {
+      hasStarted: false,
+      isActive: false,
+      isExpired: false,
+      daysLeft: FREE_TRIAL_DAYS,
+      hoursLeft: FREE_TRIAL_DAYS * 24,
+      remainingMs: 0,
+      startedAt: null,
+      endsAt: null,
+    };
+  }
+
+  const startMs = Date.parse(user.trialStartedAt);
+  if (Number.isNaN(startMs)) {
+    return {
+      hasStarted: false,
+      isActive: false,
+      isExpired: false,
+      daysLeft: FREE_TRIAL_DAYS,
+      hoursLeft: FREE_TRIAL_DAYS * 24,
+      remainingMs: 0,
+      startedAt: null,
+      endsAt: null,
+    };
+  }
+
+  const endMs = startMs + FREE_TRIAL_MS;
+  const remainingMs = Math.max(0, endMs - nowMs);
+  const isActive = remainingMs > 0;
+  const hoursLeft = Math.ceil(remainingMs / (60 * 60 * 1000));
+  const daysLeft = Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
+
+  return {
+    hasStarted: true,
+    isActive,
+    isExpired: !isActive,
+    daysLeft,
+    hoursLeft,
+    remainingMs,
+    startedAt: new Date(startMs),
+    endsAt: new Date(endMs),
+  };
+}
+
 export const SUBSCRIPTION_PLANS = [
   {
     id: 'weekly',

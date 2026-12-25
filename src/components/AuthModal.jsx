@@ -193,18 +193,24 @@ export default function AuthModal({
             </div>
 
             {mode === 'register' && (
-              <div>
-                <label className="block text-xs font-bold text-[#2B2622] mb-1">
-                  লেখক পরিচিতি (ঐচ্ছিক)
-                </label>
-                <input
-                  type="text"
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder="যেমন: তরুণ কবি ও গল্পকার"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBB8] bg-[#FAF6F0] text-sm focus:outline-none focus:border-[#9E2A2B]"
-                />
-              </div>
+              <>
+                <div>
+                  <label className="block text-xs font-bold text-[#2B2622] mb-1">
+                    লেখক পরিচিতি (ঐচ্ছিক)
+                  </label>
+                  <input
+                    type="text"
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    placeholder="যেমন: তরুণ কবি ও গল্পকার"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBB8] bg-[#FAF6F0] text-sm focus:outline-none focus:border-[#9E2A2B]"
+                  />
+                </div>
+                <div className="p-2.5 rounded-xl bg-[#2E5A44]/10 border border-[#2E5A44]/25 text-xs font-semibold text-[#2E5A44] flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>নতুন নিবন্ধনেই পাচ্ছেন গল্প ও বই পড়ার প্রথম ৩ দিন সম্পূর্ণ ফ্রি ট্রায়াল!</span>
+                </div>
+              </>
             )}
 
             <button

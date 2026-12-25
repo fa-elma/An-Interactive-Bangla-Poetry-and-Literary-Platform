@@ -20,12 +20,15 @@ import {
   SUBSCRIPTION_PLANS,
   toBanglaNumber,
   createSubscriptionId,
+  FREE_TRIAL_DAYS,
 } from '../data/literaryData';
 
 export default function SubscriptionSection({
   currentUser,
   subscriptions,
   activeSubscription,
+  trialStatus,
+  onStartFreeTrial,
   onSubscribe,
   onCancelSubscription,
   onOpenAuth,
@@ -193,26 +196,86 @@ export default function SubscriptionSection({
         </div>
       )}
 
+      {/* Free Trial Banner (when logged in without active paid subscription & not admin) */}
+      {currentUser && currentUser.role !== 'admin' && !activeSubscription && (
+        <div className="rounded-2xl bg-[#FAF3E3] border-2 border-[#C89D54] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+          {trialStatus?.isActive ? (
+            <>
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#2E5A44] text-white text-xs font-bold">
+                  <Sparkles className="w-3.5 h-3.5 text-[#F3C663]" />
+                  <span>{toBanglaNumber(FREE_TRIAL_DAYS)} দিনের ফ্রি ট্রায়াল সক্রিয়</span>
+                </span>
+                <h3 className="font-heading text-lg sm:text-xl font-extrabold text-[#1E1B18]">
+                  আপনি এখন গল্প ও বই আনলিমিটেড পড়তে পারছেন
+                </h3>
+                <p className="text-xs sm:text-sm text-[#5E544C]">
+                  ফ্রি ট্রায়াল শেষ হতে বাকি আছে প্রায়{' '}
+                  <strong className="text-[#9E2A2B]">
+                    {toBanglaNumber(trialStatus.daysLeft)} দিন ({toBanglaNumber(trialStatus.hoursLeft)} ঘন্টা)
+                  </strong>
+                  । নিরবচ্ছিন্ন পাঠ ও বই ছাড়ের জন্য যেকোনো প্ল্যান বেছে নিন।
+                </p>
+              </div>
+            </>
+          ) : !trialStatus?.hasStarted ? (
+            <>
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#9E2A2B] text-white text-xs font-bold">
+                  <Sparkles className="w-3.5 h-3.5 text-[#F3C663]" />
+                  <span>প্রথম {toBanglaNumber(FREE_TRIAL_DAYS)} দিন সম্পূর্ণ ফ্রি!</span>
+                </span>
+                <h3 className="font-heading text-lg sm:text-xl font-extrabold text-[#1E1B18]">
+                  গল্প ও বই পড়ার জন্য ৩ দিনের ফ্রি ট্রায়াল উপভোগ করুন
+                </h3>
+                <p className="text-xs sm:text-sm text-[#5E544C]">
+                  কোনো পেমেন্ট ছাড়াই এখনই ৩ দিনের ফ্রি ট্রায়াল চালু করে সকল ছোটগল্প ও বই পড়া শুরু করতে পারেন।
+                </p>
+              </div>
+              <button
+                onClick={onStartFreeTrial}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#2E5A44] hover:bg-[#234735] text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer shrink-0 self-start md:self-auto"
+              >
+                <Sparkles className="w-4 h-4 text-[#F3C663]" />
+                <span>৩ দিনের ফ্রি ট্রায়াল চালু করুন</span>
+              </button>
+            </>
+          ) : (
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-red-600 text-white text-xs font-bold">
+                ফ্রি ট্রায়াল মেয়াদোত্তীর্ণ
+              </span>
+              <h3 className="font-heading text-lg font-extrabold text-[#1E1B18]">
+                আপনার ৩ দিনের ফ্রি ট্রায়ালের সময়সীমা শেষ হয়েছে
+              </h3>
+              <p className="text-xs sm:text-sm text-[#5E544C]">
+                সকল গল্প ও বই পুনরায় পড়া চালিয়ে যেতে নিচ থেকে আপনার পছন্দের সাপ্তাহিক, মাসিক অথবা বাৎসরিক প্ল্যান নিন।
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Login reminder banner if guest */}
       {!currentUser && (
         <div className="rounded-2xl bg-[#FCF7EB] border border-[#DFC99B] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 text-sm text-[#4A423B]">
             <AlertCircle className="w-5 h-5 text-[#9E2A2B] shrink-0" />
             <span>
-              সাপ্তাহিক, মাসিক বা বাৎসরিক সদস্যপদ চালু করতে আপনার লেখক/পাঠক অ্যাকাউন্টে লগইন থাকতে হবে।
+              গল্প ও বই পড়ার জন্য নতুন অ্যাকাউন্ট খুললেই পাচ্ছেন প্রথম ৩ দিন সম্পূর্ণ ফ্রি ট্রায়াল! সাপ্তাহিক, মাসিক বা বাৎসরিক সদস্যপদ নিতে লগইন করুন।
             </span>
           </div>
           <button
             onClick={() =>
               onOpenAuth(
-                'login',
-                'সাবস্ক্রিপশন চালু করতে অনুগ্রহ করে লগইন বা নতুন অ্যাকাউন্ট তৈরি করুন।'
+                'register',
+                'নতুন অ্যাকাউন্ট খুললেই পাচ্ছেন গল্প ও বই পড়ার ৩ দিনের ফ্রি ট্রায়াল!'
               )
             }
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#9E2A2B] hover:bg-[#7D2021] text-white text-xs font-bold cursor-pointer"
           >
             <LogIn className="w-3.5 h-3.5" />
-            <span>লগইন / নিবন্ধন করুন</span>
+            <span>ফ্রি ট্রায়াল / লগইন</span>
           </button>
         </div>
       )}

@@ -10,11 +10,12 @@ import {
   Library,
   Sparkles,
   PackageCheck,
-  ShieldCheck,
+  Settings,
   LogIn,
   LogOut,
   UserPlus,
   Crown,
+  Sparkles as TrialSparkle,
 } from 'lucide-react';
 import { toBanglaNumber } from '../data/literaryData';
 
@@ -29,6 +30,7 @@ export default function Navbar({
   onOpenOrders,
   currentUser,
   activeSubscription,
+  trialStatus,
   onOpenAuth,
   onLogout,
 }) {
@@ -51,9 +53,9 @@ export default function Navbar({
       badge: bookmarksCount > 0 ? toBanglaNumber(bookmarksCount) : null,
     },
     {
-      id: 'admin',
-      label: 'অ্যাডমিন প্যানেল',
-      icon: ShieldCheck,
+      id: 'settings',
+      label: 'সেটিংস',
+      icon: Settings,
     },
   ];
 
@@ -253,6 +255,17 @@ export default function Navbar({
                       </span>
                       <span>দেখুন →</span>
                     </button>
+                  ) : trialStatus?.isActive ? (
+                    <button
+                      onClick={() => handleNavClick('subscriptions')}
+                      className="w-full py-1.5 px-2.5 rounded-lg bg-[#F3C663]/30 text-[#78350F] text-xs font-bold flex items-center justify-between cursor-pointer"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <TrialSparkle className="w-3.5 h-3.5 text-[#9E2A2B]" />
+                        <span>৩ দিনের ট্রায়াল (আর {toBanglaNumber(trialStatus.daysLeft)} দিন)</span>
+                      </span>
+                      <span>প্ল্যান →</span>
+                    </button>
                   ) : (
                     <button
                       onClick={() => handleNavClick('subscriptions')}
@@ -260,11 +273,21 @@ export default function Navbar({
                     >
                       <span className="flex items-center gap-1.5">
                         <Crown className="w-3.5 h-3.5" />
-                        <span>সাপ্তাহিক / মাসিক / বাৎসরিক সদস্য হোন</span>
+                        <span>৩ দিন ফ্রি ট্রায়াল ও সদস্যপদ</span>
                       </span>
                       <span>→</span>
                     </button>
                   )}
+                  <button
+                    onClick={() => handleNavClick('settings')}
+                    className="w-full py-2 px-2.5 rounded-lg bg-white border border-[#D8CBB8] hover:bg-[#EFE6D5] text-[#1E1B18] text-xs font-bold flex items-center justify-between cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Settings className="w-3.5 h-3.5 text-[#9E2A2B]" />
+                      <span>সেটিংস ও প্রোফাইল</span>
+                    </span>
+                    <span>খুলুন →</span>
+                  </button>
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);

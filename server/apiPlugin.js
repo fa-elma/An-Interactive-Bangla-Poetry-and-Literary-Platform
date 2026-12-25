@@ -228,6 +228,7 @@ export async function handleApiRequest(req, res, next) {
         month: 'long',
         day: 'numeric',
       }),
+      trialStartedAt: new Date().toISOString(),
     };
     const updatedDb = writeDatabase({
       ...db,

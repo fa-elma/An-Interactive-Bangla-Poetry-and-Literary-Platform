@@ -13,8 +13,16 @@ import {
   BookOpen,
   Check,
   Clock,
+  Lock,
+  Crown,
+  Sparkles,
+  LogIn,
 } from 'lucide-react';
-import { toBanglaNumber } from '../data/literaryData';
+import {
+  toBanglaNumber,
+  requiresSubscriptionToRead,
+  FREE_TRIAL_DAYS,
+} from '../data/literaryData';
 
 export default function ReaderModal({
   work,
@@ -24,9 +32,17 @@ export default function ReaderModal({
   onToggleBookmark,
   isBookmarked,
   onAddComment,
+  currentUser,
+  hasStoryBookAccess = true,
+  activeSubscription,
+  trialStatus,
+  readerPrefs,
+  onStartFreeTrial,
+  onOpenAuth,
+  onGoToSubscriptions,
 }) {
-  const [fontSize, setFontSize] = useState(19); // px
-  const [readerTheme, setReaderTheme] = useState('sepia'); // 'sepia' | 'light' | 'dark'
+  const [fontSize, setFontSize] = useState(readerPrefs?.fontSize || 19); // px
+  const [readerTheme, setReaderTheme] = useState(readerPrefs?.theme || 'sepia'); // 'sepia' | 'light' | 'dark'
   const [commentAuthor, setCommentAuthor] = useState('');
   const [commentText, setCommentText] = useState('');
   const [copied, setCopied] = useState(false);
@@ -41,6 +57,8 @@ export default function ReaderModal({
   }, []);
 
   if (!work) return null;
+
+  const isLocked = requiresSubscriptionToRead(work.category) && !hasStoryBookAccess;
 
   const themeClasses = {
     sepia: {
@@ -76,6 +94,7 @@ export default function ReaderModal({
   };
 
   const handleSpeechToggle = () => {
+    if (isLocked) return;
     if (!('speechSynthesis' in window)) {
       alert('আপনার ব্রাউজারে অডিও পাঠ সুবিধাটি সমর্থিত নয়।');
       return;
@@ -183,18 +202,20 @@ export default function ReaderModal({
             </div>
 
             {/* Audio Recitation Button */}
-            <button
-              onClick={handleSpeechToggle}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                isSpeaking
-                  ? 'bg-[#9E2A2B] text-white border-[#9E2A2B]'
-                  : 'border-[#C89D54] hover:bg-[#C89D54]/20'
-              }`}
-              title="ধ্বনি পাঠ / আবৃত্তি শুনুন"
-            >
-              {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-              <span className="hidden md:inline">{isSpeaking ? 'পাঠ থামান' : 'শ্রুতিপাঠ'}</span>
-            </button>
+            {!isLocked && (
+              <button
+                onClick={handleSpeechToggle}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  isSpeaking
+                    ? 'bg-[#9E2A2B] text-white border-[#9E2A2B]'
+                    : 'border-[#C89D54] hover:bg-[#C89D54]/20'
+                }`}
+                title="ধ্বনি পাঠ / আবৃত্তি শুনুন"
+              >
+                {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                <span className="hidden md:inline">{isSpeaking ? 'পাঠ থামান' : 'শ্রুতিপাঠ'}</span>
+              </button>
+            )}
 
             <button
               onClick={onClose}
@@ -226,6 +247,32 @@ export default function ReaderModal({
             </div>
           </div>
 
+          {/* Free Trial Active Notice for Story/Book */}
+          {!isLocked &&
+            requiresSubscriptionToRead(work.category) &&
+            currentUser?.role !== 'admin' &&
+            !activeSubscription &&
+            trialStatus?.isActive && (
+              <div className="max-w-2xl mx-auto p-3.5 rounded-2xl bg-[#F3C663]/25 border border-[#C89D54] flex flex-wrap items-center justify-between gap-3 text-xs text-[#241E18]">
+                <span className="flex items-center gap-2 font-bold">
+                  <Sparkles className="w-4 h-4 text-[#9E2A2B] shrink-0" />
+                  <span>
+                    আপনার {toBanglaNumber(FREE_TRIAL_DAYS)} দিনের ফ্রি ট্রায়াল চলছে — বাকি আছে প্রায়{' '}
+                    {toBanglaNumber(trialStatus.daysLeft)} দিন ({toBanglaNumber(trialStatus.hoursLeft)} ঘন্টা)
+                  </span>
+                </span>
+                <button
+                  onClick={() => {
+                    onClose();
+                    onGoToSubscriptions?.();
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#9E2A2B] text-white font-bold hover:bg-[#7D2021] cursor-pointer"
+                >
+                  সদস্যপদ নিন
+                </button>
+              </div>
+            )}
+
           {/* Main Literary Canvas */}
           <div
             className={`max-w-2xl mx-auto rounded-2xl border p-6 sm:p-10 shadow-inner transition-all ${currentTheme.contentBox}`}
@@ -249,21 +296,122 @@ export default function ReaderModal({
               </div>
             )}
 
-            {/* Main Text Content */}
-            <div
-              style={{ fontSize: `${fontSize}px`, lineHeight: work.category === 'কবিতা' ? '1.95' : '1.85' }}
-              className={`whitespace-pre-line ${
-                work.category === 'কবিতা' ? 'sm:pl-6 border-l-2 border-[#C89D54]/50' : ''
-              }`}
-            >
-              {work.content}
-            </div>
+            {isLocked ? (
+              <div className="space-y-6">
+                {/* Teaser preview */}
+                <div className="relative">
+                  <div
+                    style={{ fontSize: `${fontSize}px`, lineHeight: '1.85' }}
+                    className="whitespace-pre-line opacity-75 select-none"
+                  >
+                    {(work.excerpt || work.content).slice(0, 150)}...
+                  </div>
+                  <div className="h-10 -mt-10 bg-gradient-to-t from-[#FAF3E3] to-transparent pointer-events-none" />
+                </div>
 
-            {/* Decorative Ornament Footer */}
-            <div className="mt-10 pt-6 border-t border-dashed border-[#C89D54]/40 flex items-center justify-between text-xs opacity-75">
-              <span>❦ সাহিত্যকানন সংকলন</span>
-              <span>রচনাকাল: {work.date || '১৪৩৩ বঙ্গাব্দ'}</span>
-            </div>
+                {/* Subscription / 3-Day Free Trial Gate */}
+                <div className="rounded-2xl bg-[#FDFBF7] border-2 border-[#C89D54] p-6 sm:p-8 text-center text-[#1E1B18] shadow-lg space-y-4">
+                  <div className="w-12 h-12 rounded-2xl bg-[#9E2A2B] text-[#F3C663] flex items-center justify-center mx-auto shadow-sm">
+                    <Lock className="w-6 h-6" />
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2E5A44]/15 text-[#2E5A44] text-xs font-extrabold">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    প্রথম {toBanglaNumber(FREE_TRIAL_DAYS)} দিন সম্পূর্ণ ফ্রি ট্রায়াল!
+                  </span>
+                  <h2 className="font-heading text-xl sm:text-2xl font-extrabold text-[#1E1B18]">
+                    {work.category === 'গল্প'
+                      ? 'সম্পূর্ণ গল্পটি পড়তে সাবস্ক্রিপশন বা ট্রায়াল প্রয়োজন'
+                      : 'সম্পূর্ণ বইয়ের পাঠাংশ পড়তে সাবস্ক্রিপশন বা ট্রায়াল প্রয়োজন'}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#5E544C] max-w-md mx-auto leading-relaxed">
+                    কবিতা ও চিঠি সবার জন্য উন্মুক্ত। সকল ছোটগল্প ও বইয়ের অধ্যায় পড়তে প্রথম {toBanglaNumber(FREE_TRIAL_DAYS)} দিন বিনামূল্যে ফ্রি ট্রায়াল উপভোগ করুন অথবা সাপ্তাহিক, মাসিক ও বাৎসরিক সদস্যপদ গ্রহণ করুন।
+                  </p>
+
+                  {!currentUser ? (
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                      <button
+                        onClick={() =>
+                          onOpenAuth?.(
+                            'register',
+                            `গল্প ও বইয়ের সম্পূর্ণ পাঠ আনলক করতে নতুন অ্যাকাউন্ট খুলুন বা লগইন করুন — প্রথম ${toBanglaNumber(FREE_TRIAL_DAYS)} দিন সম্পূর্ণ ফ্রি ট্রায়াল!`
+                          )
+                        }
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#2E5A44] hover:bg-[#234735] text-white text-xs sm:text-sm font-bold shadow-md cursor-pointer"
+                      >
+                        <LogIn className="w-4 h-4 text-[#F3C663]" />
+                        <span>লগইন / নিবন্ধন করে ৩ দিন ফ্রি পড়ুন</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          onClose();
+                          onGoToSubscriptions?.();
+                        }}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-[#9E2A2B] text-[#9E2A2B] hover:bg-[#9E2A2B]/10 text-xs sm:text-sm font-bold cursor-pointer"
+                      >
+                        <Crown className="w-4 h-4" />
+                        <span>সদস্যপদ প্ল্যান দেখুন</span>
+                      </button>
+                    </div>
+                  ) : !trialStatus?.hasStarted ? (
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                      <button
+                        onClick={onStartFreeTrial}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#2E5A44] hover:bg-[#234735] text-white text-xs sm:text-sm font-extrabold shadow-md cursor-pointer"
+                      >
+                        <Sparkles className="w-4 h-4 text-[#F3C663]" />
+                        <span>এখনই ৩ দিনের ফ্রি ট্রায়াল চালু করুন</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          onClose();
+                          onGoToSubscriptions?.();
+                        }}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-[#9E2A2B] text-[#9E2A2B] hover:bg-[#9E2A2B]/10 text-xs sm:text-sm font-bold cursor-pointer"
+                      >
+                        <Crown className="w-4 h-4" />
+                        <span>প্ল্যান দেখুন</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3 pt-2">
+                      <div className="inline-block px-3 py-1 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700">
+                        আপনার ৩ দিনের ফ্রি ট্রায়ালের মেয়াদ শেষ হয়েছে
+                      </div>
+                      <div>
+                        <button
+                          onClick={() => {
+                            onClose();
+                            onGoToSubscriptions?.();
+                          }}
+                          className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#9E2A2B] hover:bg-[#7D2021] text-white text-xs sm:text-sm font-extrabold shadow-md cursor-pointer"
+                        >
+                          <Crown className="w-4 h-4 text-[#F3C663]" />
+                          <span>সাপ্তাহিক / মাসিক / বাৎসরিক সাবস্ক্রিপশন নিন</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Main Text Content */}
+                <div
+                  style={{ fontSize: `${fontSize}px`, lineHeight: work.category === 'কবিতা' ? '1.95' : '1.85' }}
+                  className={`whitespace-pre-line ${
+                    work.category === 'কবিতা' ? 'sm:pl-6 border-l-2 border-[#C89D54]/50' : ''
+                  }`}
+                >
+                  {work.content}
+                </div>
+
+                {/* Decorative Ornament Footer */}
+                <div className="mt-10 pt-6 border-t border-dashed border-[#C89D54]/40 flex items-center justify-between text-xs opacity-75">
+                  <span>❦ সাহিত্যকানন সংকলন</span>
+                  <span>রচনাকাল: {work.date || '১৪৩৩ বঙ্গাব্দ'}</span>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Action Bar: Like, Bookmark, Copy/Share */}

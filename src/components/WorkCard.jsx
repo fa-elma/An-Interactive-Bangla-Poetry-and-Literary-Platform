@@ -9,8 +9,10 @@ import {
   Library,
   Trash2,
   ShoppingBag,
+  Lock,
+  Sparkles,
 } from 'lucide-react';
-import { toBanglaNumber } from '../data/literaryData';
+import { toBanglaNumber, requiresSubscriptionToRead } from '../data/literaryData';
 
 const categoryStyles = {
   কবিতা: {
@@ -40,9 +42,11 @@ export default function WorkCard({
   isBookmarked,
   onDelete,
   onGoToBookshop,
+  hasStoryBookAccess = true,
 }) {
   const style = categoryStyles[work.category] || categoryStyles['কবিতা'];
   const CategoryIcon = style.icon;
+  const needsGate = requiresSubscriptionToRead(work.category) && !hasStoryBookAccess;
 
   return (
     <article
@@ -74,6 +78,12 @@ export default function WorkCard({
             </span>
 
             <div className="flex items-center gap-1.5">
+              {needsGate && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#F3C663] text-[#1E1B18] shadow-xs">
+                  <Sparkles className="w-3 h-3 text-[#9E2A2B]" />
+                  ৩ দিন ফ্রি ট্রায়াল
+                </span>
+              )}
               {work.isUserSubmitted && (
                 <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#2E5A44] text-white shadow-xs">
                   আমার রচনা
@@ -139,8 +149,10 @@ export default function WorkCard({
             </p>
           </div>
 
-          <p className="text-sm text-[#4A423B] line-clamp-3 leading-relaxed whitespace-pre-line">
-            {work.excerpt || work.content}
+          <p className={`text-sm text-[#4A423B] leading-relaxed whitespace-pre-line ${needsGate ? 'line-clamp-2' : 'line-clamp-3'}`}>
+            {needsGate
+              ? `${(work.excerpt || work.content).slice(0, 110)}... (গল্প ও বই সম্পূর্ণ পড়তে প্রথম ৩ দিন ফ্রি ট্রায়াল বা সাবস্ক্রিপশন নিন)`
+              : work.excerpt || work.content}
           </p>
 
           {/* Tags */}
@@ -205,10 +217,14 @@ export default function WorkCard({
           )}
           <button
             onClick={() => onRead(work)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#9E2A2B] hover:bg-[#7D2021] text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-xs transition-all cursor-pointer ${
+              needsGate
+                ? 'bg-[#1F4E5B] hover:bg-[#163A44]'
+                : 'bg-[#9E2A2B] hover:bg-[#7D2021]'
+            }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>সম্পূর্ণ পড়ুন</span>
+            {needsGate ? <Lock className="w-3.5 h-3.5 text-[#F3C663]" /> : <BookOpen className="w-3.5 h-3.5" />}
+            <span>{needsGate ? 'ট্রায়াল / আনলক' : 'সম্পূর্ণ পড়ুন'}</span>
           </button>
         </div>
       </div>
