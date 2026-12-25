@@ -6,6 +6,7 @@ import {
   INITIAL_BOOKS,
   INITIAL_USERS,
   INITIAL_SUBSCRIPTIONS,
+  DEFAULT_PAYMENT_NUMBER,
 } from '../src/data/literaryData.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -19,6 +20,9 @@ function getSeedData() {
       databaseName: 'SahityaKanon_DB',
       version: '1.0.0',
       lastUpdated: new Date().toISOString(),
+    },
+    settings: {
+      paymentNumber: DEFAULT_PAYMENT_NUMBER,
     },
     users: INITIAL_USERS,
     works: INITIAL_WORKS.map((w) => ({ ...w, status: 'approved' })),
@@ -163,6 +167,14 @@ export async function handleApiRequest(req, res, next) {
       subscriptions: Array.isArray(body.subscriptions)
         ? body.subscriptions
         : current.subscriptions,
+      settings:
+        body.settings && typeof body.settings.paymentNumber === 'string'
+          ? {
+              ...(current.settings || {}),
+              paymentNumber:
+                body.settings.paymentNumber.trim() || DEFAULT_PAYMENT_NUMBER,
+            }
+          : current.settings || { paymentNumber: DEFAULT_PAYMENT_NUMBER },
     });
     sendJson(res, 200, { ok: true, meta: updated.meta });
     return true;

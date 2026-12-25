@@ -3,6 +3,7 @@ import {
   INITIAL_BOOKS,
   INITIAL_USERS,
   INITIAL_SUBSCRIPTIONS,
+  DEFAULT_PAYMENT_NUMBER,
 } from '../src/data/literaryData.js';
 
 const DEFAULT_ORDERS = [
@@ -150,6 +151,13 @@ async function ensureSchema(db) {
       created_at TEXT NOT NULL,
       sort_order INTEGER NOT NULL DEFAULT 0
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS site_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )`),
+    db
+      .prepare('INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)')
+      .bind('payment_number', DEFAULT_PAYMENT_NUMBER),
   ]);
 
   try {
@@ -297,6 +305,9 @@ async function seedIfEmpty(db, forceReset = false) {
       db.prepare('DELETE FROM books'),
       db.prepare('DELETE FROM orders'),
       db.prepare('DELETE FROM subscriptions'),
+      db
+        .prepare('INSERT OR REPLACE INTO site_settings (key, value) VALUES (?, ?)')
+        .bind('payment_number', DEFAULT_PAYMENT_NUMBER),
       ...INITIAL_USERS.map((u) =>
         db
           .prepare(
@@ -359,12 +370,13 @@ async function seedIfEmpty(db, forceReset = false) {
 
 async function fetchAllFromDb(db) {
   await seedIfEmpty(db, false);
-  const [usersRes, worksRes, booksRes, ordersRes, subsRes] = await db.batch([
+  const [usersRes, worksRes, booksRes, ordersRes, subsRes, settingsRes] = await db.batch([
     db.prepare('SELECT id, name, email, role, bio, joined_date, trial_started_at FROM users'),
     db.prepare('SELECT * FROM works ORDER BY sort_order ASC'),
     db.prepare('SELECT * FROM books ORDER BY sort_order ASC'),
     db.prepare('SELECT * FROM orders ORDER BY sort_order ASC'),
     db.prepare('SELECT * FROM subscriptions ORDER BY sort_order ASC'),
+    db.prepare('SELECT key, value FROM site_settings'),
   ]);
 
   const users = (usersRes.results || []).map((u) => ({
@@ -460,7 +472,13 @@ async function fetchAllFromDb(db) {
     createdAt: s.created_at,
   }));
 
-  return { users, works, books, orders, subscriptions };
+  const settingsRows = settingsRes?.results || [];
+  const paymentNumberRow = settingsRows.find((r) => r.key === 'payment_number');
+  const settings = {
+    paymentNumber: paymentNumberRow?.value || DEFAULT_PAYMENT_NUMBER,
+  };
+
+  return { users, works, books, orders, subscriptions, settings };
 }
 
 export default {
@@ -552,6 +570,16 @@ export default {
           body.subscriptions.forEach((s, i) => {
             stmts.push(buildSubscriptionInsertStmt(db, s, i));
           });
+        }
+
+        if (body.settings && typeof body.settings.paymentNumber === 'string') {
+          const cleanPaymentNumber =
+            body.settings.paymentNumber.trim() || DEFAULT_PAYMENT_NUMBER;
+          stmts.push(
+            db
+              .prepare('INSERT OR REPLACE INTO site_settings (key, value) VALUES (?, ?)')
+              .bind('payment_number', cleanPaymentNumber)
+          );
         }
 
         if (stmts.length > 0) {

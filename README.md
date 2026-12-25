@@ -68,6 +68,7 @@ Readers can explore Bangla poetry (*কবিতা*), epistolary letters (*প�
 - **Bookstore Inventory:** Add new books directly to the store catalog or remove existing ones.
 - **Order & Subscription Management:** Update customer order statuses (`প্রক্রিয়াধীন`, `প্যাকেজিং চলছে`, `কুরিয়ারে পাঠানো হয়েছে`, `ডেলিভারি সম্পন্ন`, `বাতিল`) and manage member subscriptions (`সক্রিয়`, `মেয়াদোত্তীর্ণ`, `বাতিল`) with revenue KPI tracking.
 - **User Role Control:** Promote/demote users between `writer` and `admin`, or remove accounts.
+- **Payment Number Settings (`পেমেন্ট নম্বর ও সেটিংস`):** View and update the merchant/mobile payment number (`01765-655733` by default) used across `CartDrawer.jsx` and `SubscriptionSection.jsx`, synced persistently to D1 `site_settings`.
 - **Database Utilities:** Export the full database state as a JSON backup or reset to initial seed data.
 
 ---
@@ -169,11 +170,12 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
 - **`books`**: `id`, `title`, `author`, `category`, `price`, `original_price`, `rating`, `reviews_count`, `publisher`, `pages`, `edition`, `binding`, `badge`, `accent_color`, `cover_image`, `description`, `excerpt`, `in_stock`, `is_user_submitted`, `sort_order`
 - **`orders`**: `order_id`, `date`, `customer_name`, `phone`, `address`, `payment_method`, `status`, `items_json`, `subtotal`, `discount_amount`, `delivery_charge`, `grand_total`, `sort_order`
 - **`subscriptions`**: `id`, `user_id`, `user_name`, `user_email`, `plan_id`, `plan_name`, `billing_cycle`, `price`, `discount_percent`, `free_delivery`, `payment_method`, `transaction_id`, `status`, `start_date`, `end_date`, `created_at`, `sort_order`
+- **`site_settings`**: `key`, `value` (stores dynamic `payment_number`, defaulting to `01765-655733`)
 
 ### Worker API Endpoints (`worker/index.js`)
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/db` | Initializes/seeds D1 if empty and returns `users`, `works`, `books`, `orders`, `subscriptions` |
+| `GET` | `/api/db` | Initializes/seeds D1 if empty and returns `users`, `works`, `books`, `orders`, `subscriptions`, `settings` |
 | `POST` | `/api/db/sync` | Atomically syncs updated collections to D1 using `db.batch()` |
 | `POST` | `/api/db/reset` | Resets all D1 tables back to the initial seed dataset |
 | `POST` | `/api/auth/login` | Authenticates user email and password against D1 |
@@ -187,7 +189,8 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
 ├── migrations/
 │   ├── 0001_init.sql              # D1 SQLite core schema
 │   ├── 0002_subscriptions.sql     # D1 SQLite subscriptions table migration
-│   └── 0003_trial.sql             # D1 SQLite 3-day free trial column migration
+│   ├── 0003_trial.sql             # D1 SQLite 3-day free trial column migration
+│   └── 0004_site_settings.sql     # D1 SQLite dynamic payment number settings
 ├── public/
 │   └── favicon.svg                # Platform SVG icon
 ├── server/                        # Standalone local Node JSON fallback server

@@ -15,12 +15,14 @@ import {
   AlertCircle,
   ArrowRight,
   LogIn,
+  Copy,
 } from 'lucide-react';
 import {
   SUBSCRIPTION_PLANS,
   toBanglaNumber,
   createSubscriptionId,
   FREE_TRIAL_DAYS,
+  DEFAULT_PAYMENT_NUMBER,
 } from '../data/literaryData';
 
 export default function SubscriptionSection({
@@ -28,6 +30,7 @@ export default function SubscriptionSection({
   subscriptions,
   activeSubscription,
   trialStatus,
+  paymentNumber = DEFAULT_PAYMENT_NUMBER,
   onStartFreeTrial,
   onSubscribe,
   onCancelSubscription,
@@ -40,6 +43,7 @@ export default function SubscriptionSection({
   const [payerAccount, setPayerAccount] = useState('');
   const [transactionId, setTransactionId] = useState('');
   const [confirmedReceipt, setConfirmedReceipt] = useState(null);
+  const [copiedNum, setCopiedNum] = useState(false);
 
   const userSubscriptions = currentUser
     ? subscriptions.filter(
@@ -646,10 +650,31 @@ export default function SubscriptionSection({
                         ভিসা / মাস্টারকার্ড বা ডেবিট কার্ডের শেষ ৪টি ডিজিট ও রেফারেন্স নম্বর দিন:
                       </p>
                     ) : (
-                      <p className="text-xs text-[#78350F]">
-                        মার্চেন্ট নম্বর <strong>০১৭০০-০০০০০০</strong>-এ{' '}
-                        <strong>৳ {toBanglaNumber(checkoutPlan.price)}</strong> পেমেন্ট করে নিচের তথ্য দিন:
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#78350F]">
+                        <span>
+                          মার্চেন্ট/পেমেন্ট নম্বর{' '}
+                          <strong className="font-mono text-[#9E2A2B] bg-white px-1.5 py-0.5 rounded border border-[#C89D54]/50">
+                            {paymentNumber}
+                          </strong>
+                          -এ <strong>৳ {toBanglaNumber(checkoutPlan.price)}</strong> পেমেন্ট করে নিচের তথ্য দিন:
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(paymentNumber);
+                            setCopiedNum(true);
+                            setTimeout(() => setCopiedNum(false), 2000);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#C89D54] text-[11px] font-bold text-[#1E1B18] hover:bg-[#EFE6D5] cursor-pointer"
+                        >
+                          {copiedNum ? (
+                            <Check className="w-3 h-3 text-[#2E5A44]" />
+                          ) : (
+                            <Copy className="w-3 h-3 text-[#9E2A2B]" />
+                          )}
+                          <span>{copiedNum ? 'কপি হয়েছে' : 'নম্বর কপি'}</span>
+                        </button>
+                      </div>
                     )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

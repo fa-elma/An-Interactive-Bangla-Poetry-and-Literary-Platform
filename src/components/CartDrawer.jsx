@@ -12,8 +12,14 @@ import {
   ArrowRight,
   ArrowLeft,
   Crown,
+  Copy,
+  Check,
 } from 'lucide-react';
-import { toBanglaNumber, createOrderId } from '../data/literaryData';
+import {
+  toBanglaNumber,
+  createOrderId,
+  DEFAULT_PAYMENT_NUMBER,
+} from '../data/literaryData';
 
 export default function CartDrawer({
   isOpen,
@@ -25,6 +31,7 @@ export default function CartDrawer({
   onPlaceOrder,
   activeSubscription,
   onGoToSubscriptions,
+  paymentNumber = DEFAULT_PAYMENT_NUMBER,
 }) {
   const [step, setStep] = useState('cart'); // 'cart' | 'checkout' | 'success'
   const [couponInput, setCouponInput] = useState('');
@@ -39,6 +46,7 @@ export default function CartDrawer({
   const [paymentMethod, setPaymentMethod] = useState('cod'); // 'cod' | 'bkash' | 'nagad'
   const [txId, setTxId] = useState('');
   const [lastOrder, setLastOrder] = useState(null);
+  const [copiedNum, setCopiedNum] = useState(false);
 
   if (!isOpen) return null;
 
@@ -447,11 +455,32 @@ export default function CartDrawer({
               </div>
 
               {(paymentMethod === 'bkash' || paymentMethod === 'nagad') && (
-                <div className="p-3.5 rounded-xl bg-[#FCF7EB] border border-[#C89D54] space-y-2">
-                  <p className="text-xs text-[#78350F]">
-                    আমাদের মার্চেন্ট নম্বর <strong>০১৭০০-০০০০০০</strong>-এ{' '}
-                    <strong>৳ {toBanglaNumber(grandTotal)}</strong> সেন্ড মানি করে নিচে ট্রানজেকশন আইডি দিন:
-                  </p>
+                <div className="p-3.5 rounded-xl bg-[#FCF7EB] border border-[#C89D54] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#78350F]">
+                    <span>
+                      আমাদের মার্চেন্ট/পেমেন্ট নম্বর{' '}
+                      <strong className="font-mono text-[#9E2A2B] bg-white px-1.5 py-0.5 rounded border border-[#C89D54]/50">
+                        {paymentNumber}
+                      </strong>
+                      -এ <strong>৳ {toBanglaNumber(grandTotal)}</strong> সেন্ড মানি করে নিচে ট্রানজেকশন আইডি দিন:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(paymentNumber);
+                        setCopiedNum(true);
+                        setTimeout(() => setCopiedNum(false), 2000);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#C89D54] text-[11px] font-bold text-[#1E1B18] hover:bg-[#EFE6D5] cursor-pointer"
+                    >
+                      {copiedNum ? (
+                        <Check className="w-3 h-3 text-[#2E5A44]" />
+                      ) : (
+                        <Copy className="w-3 h-3 text-[#9E2A2B]" />
+                      )}
+                      <span>{copiedNum ? 'কপি হয়েছে' : 'নম্বর কপি'}</span>
+                    </button>
+                  </div>
                   <input
                     type="text"
                     required

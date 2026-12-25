@@ -13,6 +13,8 @@ export function createSubscriptionId() {
   return `SUB-${String(Date.now()).slice(-6)}`;
 }
 
+export const DEFAULT_PAYMENT_NUMBER = '01765-655733';
+
 export const FREE_TRIAL_DAYS = 3;
 export const FREE_TRIAL_MS = FREE_TRIAL_DAYS * 24 * 60 * 60 * 1000;
 

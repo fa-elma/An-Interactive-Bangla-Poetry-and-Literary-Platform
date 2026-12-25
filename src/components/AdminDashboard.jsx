@@ -18,12 +18,96 @@ import {
   Lock,
   Crown,
   ArrowLeft,
+  CreditCard,
+  Save,
 } from 'lucide-react';
 import {
   BOOK_GENRES,
   COVER_PRESETS,
   toBanglaNumber,
+  DEFAULT_PAYMENT_NUMBER,
 } from '../data/literaryData';
+
+function PaymentSettingsPanel({ paymentNumber, onSave }) {
+  const [inputNumber, setInputNumber] = useState(paymentNumber);
+  const [savedMsg, setSavedMsg] = useState(false);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const cleaned = inputNumber.trim() || DEFAULT_PAYMENT_NUMBER;
+    onSave(cleaned);
+    setInputNumber(cleaned);
+    setSavedMsg(true);
+    setTimeout(() => setSavedMsg(false), 3000);
+  };
+
+  return (
+    <div className="rounded-2xl bg-[#FDFBF7] border border-[#E5DCCB] p-6 space-y-6 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#EFE6D5]">
+        <div>
+          <h2 className="font-heading text-xl font-bold text-[#1E1B18]">
+            পেমেন্ট ও মার্চেন্ট নম্বর ব্যবস্থাপনা
+          </h2>
+          <p className="text-xs text-[#6E655F]">
+            গ্রন্থবিপণির বইয়ের চেকআউট (bKash / Nagad) এবং সাবস্ক্রিপশন পেমেন্ট মডালে প্রদর্শিত নম্বর এখান থেকে পরিবর্তন করুন।
+          </p>
+        </div>
+        <span className="px-3 py-1.5 rounded-xl bg-[#2E5A44]/10 border border-[#2E5A44]/25 text-xs font-bold text-[#2E5A44] self-start sm:self-auto">
+          বর্তমান সক্রিয় নম্বর: <span className="font-mono">{paymentNumber}</span>
+        </span>
+      </div>
+
+      {savedMsg && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>নতুন পেমেন্ট নম্বর ({paymentNumber}) সফলভাবে ডাটাবেসে সংরক্ষিত হয়েছে!</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="max-w-xl space-y-4">
+        <div>
+          <label className="block text-xs font-bold text-[#2B2622] mb-1.5">
+            বিকাশ / নগদ / রকেট মার্চেন্ট বা পেমেন্ট নম্বর *
+          </label>
+          <input
+            type="text"
+            required
+            value={inputNumber}
+            onChange={(e) => setInputNumber(e.target.value)}
+            placeholder="যেমন: 01765-655733"
+            className="w-full px-4 py-3 rounded-xl border border-[#D8CBB8] bg-[#FAF6F0] font-mono text-sm font-bold text-[#1E1B18] focus:outline-none focus:border-[#9E2A2B]"
+          />
+          <p className="text-[11px] text-[#6E655F] mt-1.5">
+            এই নম্বরটি সাথে সাথেই গ্রন্থবিপণির ঝুড়ি এবং সাপ্তাহিক/মাসিক/বাৎসরিক সাবস্ক্রিপশন পেমেন্ট পেজে আপডেট হয়ে যাবে।
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#9E2A2B] hover:bg-[#7D2021] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+          >
+            <Save className="w-4 h-4" />
+            <span>পেমেন্ট নম্বর সংরক্ষণ করুন</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onSave(DEFAULT_PAYMENT_NUMBER);
+              setInputNumber(DEFAULT_PAYMENT_NUMBER);
+              setSavedMsg(true);
+              setTimeout(() => setSavedMsg(false), 3000);
+            }}
+            className="px-4 py-3 rounded-xl border border-[#D8CBB8] bg-[#F3ECE1] hover:bg-[#E5DCCB] text-[#3D352E] text-xs font-bold transition-colors cursor-pointer"
+          >
+            ডিফল্ট নম্বর ({DEFAULT_PAYMENT_NUMBER}) বসান
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
 
 export default function AdminDashboard({
   currentUser,
@@ -47,8 +131,10 @@ export default function AdminDashboard({
   onDeleteSubscription,
   onResetDatabase,
   onBackToSettings,
+  paymentNumber = DEFAULT_PAYMENT_NUMBER,
+  onUpdatePaymentNumber,
 }) {
-  const [adminSubTab, setAdminSubTab] = useState('works'); // 'works' | 'books' | 'orders' | 'subscriptions' | 'users'
+  const [adminSubTab, setAdminSubTab] = useState('works'); // 'works' | 'books' | 'orders' | 'subscriptions' | 'users' | 'payment'
   const [searchQuery, setSearchQuery] = useState('');
 
   // New Book Form state inside Admin Panel
@@ -107,6 +193,7 @@ export default function AdminDashboard({
   const handleExportDatabase = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
+      settings: { paymentNumber },
       users,
       works,
       books,
@@ -186,6 +273,15 @@ export default function AdminDashboard({
                 ? 'Cloudflare D1 ডাটাবেস সচল (sahityakanon-db)'
                 : 'লোকাল ডাটাবেস সিঙ্ক সচল'}
             </span>
+            <button
+              type="button"
+              onClick={() => setAdminSubTab('payment')}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-[#F3C663] text-xs font-mono font-bold transition-colors cursor-pointer"
+              title="পেমেন্ট নম্বর পরিবর্তন করুন"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>পেমেন্ট: {paymentNumber}</span>
+            </button>
           </div>
           <h1 className="font-heading text-2xl sm:text-4xl font-extrabold">
             সাহিত্যকানন কেন্দ্রীয় ব্যবস্থাপনা ও ডাটাবেস প্যানেল
@@ -306,6 +402,11 @@ export default function AdminDashboard({
             id: 'users',
             label: `ব্যবহারকারী ও লেখক (${toBanglaNumber(users.length)})`,
             icon: Users,
+          },
+          {
+            id: 'payment',
+            label: 'পেমেন্ট নম্বর ও সেটিংস',
+            icon: CreditCard,
           },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -904,6 +1005,15 @@ export default function AdminDashboard({
             </table>
           </div>
         </div>
+      )}
+
+      {/* TAB 6: Payment Number & Site Settings */}
+      {adminSubTab === 'payment' && onUpdatePaymentNumber && (
+        <PaymentSettingsPanel
+          key={paymentNumber}
+          paymentNumber={paymentNumber}
+          onSave={onUpdatePaymentNumber}
+        />
       )}
     </section>
   );

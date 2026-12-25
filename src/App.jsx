@@ -36,6 +36,7 @@ import {
   FEATURED_AUTHORS,
   toBanglaNumber,
   getTrialStatus,
+  DEFAULT_PAYMENT_NUMBER,
 } from './data/literaryData';
 
 export default function App() {
@@ -128,6 +129,16 @@ export default function App() {
 
   // UI Navigation & Filter State
   const [activeTab, setActiveTab] = useState('explore'); // 'explore' | 'bookshop' | 'subscriptions' | 'submit' | 'bookmarks' | 'settings' | 'admin'
+  const [siteSettings, setSiteSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('sahityakanon_settings_v1');
+      return saved
+        ? { paymentNumber: DEFAULT_PAYMENT_NUMBER, ...JSON.parse(saved) }
+        : { paymentNumber: DEFAULT_PAYMENT_NUMBER };
+    } catch {
+      return { paymentNumber: DEFAULT_PAYMENT_NUMBER };
+    }
+  });
   const [readerPrefs, setReaderPrefs] = useState(() => {
     try {
       const saved = localStorage.getItem('sahityakanon_reader_prefs_v1');
@@ -177,6 +188,12 @@ export default function App() {
         if (Array.isArray(data.books) && data.books.length > 0) setBooks(data.books);
         if (Array.isArray(data.orders)) setOrders(data.orders);
         if (Array.isArray(data.subscriptions)) setSubscriptions(data.subscriptions);
+        if (data.settings && typeof data.settings.paymentNumber === 'string') {
+          setSiteSettings((prev) => ({
+            ...prev,
+            paymentNumber: data.settings.paymentNumber || DEFAULT_PAYMENT_NUMBER,
+          }));
+        }
         setDbConnected(true);
         initialLoadCompleted.current = true;
       })
@@ -195,6 +212,7 @@ export default function App() {
     localStorage.setItem('sahityakanon_books_v1', JSON.stringify(books));
     localStorage.setItem('sahityakanon_orders_v1', JSON.stringify(orders));
     localStorage.setItem('sahityakanon_subscriptions_v1', JSON.stringify(subscriptions));
+    localStorage.setItem('sahityakanon_settings_v1', JSON.stringify(siteSettings));
 
     if (!initialLoadCompleted.current) return;
     if (skipNextSyncRef.current) {
@@ -204,13 +222,20 @@ export default function App() {
     fetch('/api/db/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ users, works, books, orders, subscriptions }),
+      body: JSON.stringify({
+        users,
+        works,
+        books,
+        orders,
+        subscriptions,
+        settings: siteSettings,
+      }),
     })
       .then((r) => {
         if (r.ok) setDbConnected(true);
       })
       .catch(() => {});
-  }, [users, works, books, orders, subscriptions]);
+  }, [users, works, books, orders, subscriptions, siteSettings]);
 
   useEffect(() => {
     if (currentUser) {
@@ -558,6 +583,11 @@ export default function App() {
     setSubscriptions((prev) => prev.filter((s) => s.id !== subId));
   };
 
+  const handleUpdatePaymentNumber = (newNumber) => {
+    const clean = String(newNumber || '').trim() || DEFAULT_PAYMENT_NUMBER;
+    setSiteSettings((prev) => ({ ...prev, paymentNumber: clean }));
+  };
+
   const handleResetDatabase = async () => {
     try {
       const res = await fetch('/api/db/reset', { method: 'POST' });
@@ -568,6 +598,7 @@ export default function App() {
         setBooks(data.books || INITIAL_BOOKS);
         setOrders(data.orders || []);
         setSubscriptions(data.subscriptions || INITIAL_SUBSCRIPTIONS);
+        setSiteSettings(data.settings || { paymentNumber: DEFAULT_PAYMENT_NUMBER });
         return;
       }
     } catch {
@@ -578,6 +609,7 @@ export default function App() {
     setBooks(INITIAL_BOOKS);
     setOrders([]);
     setSubscriptions(INITIAL_SUBSCRIPTIONS);
+    setSiteSettings({ paymentNumber: DEFAULT_PAYMENT_NUMBER });
   };
 
   // Handlers for Book Cart
@@ -997,6 +1029,7 @@ export default function App() {
             subscriptions={subscriptions}
             activeSubscription={activeSubscription}
             trialStatus={trialStatus}
+            paymentNumber={siteSettings.paymentNumber}
             onStartFreeTrial={handleStartFreeTrial}
             onSubscribe={handleSubscribe}
             onCancelSubscription={handleCancelSubscription}
@@ -1127,6 +1160,8 @@ export default function App() {
             onUpdateSubscriptionStatus={handleUpdateSubscriptionStatus}
             onDeleteSubscription={handleDeleteSubscription}
             onResetDatabase={handleResetDatabase}
+            paymentNumber={siteSettings.paymentNumber}
+            onUpdatePaymentNumber={handleUpdatePaymentNumber}
             onBackToSettings={() => {
               setActiveTab('settings');
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1169,6 +1204,7 @@ export default function App() {
         onClearCart={handleClearCart}
         onPlaceOrder={handlePlaceOrder}
         activeSubscription={activeSubscription}
+        paymentNumber={siteSettings.paymentNumber}
         onGoToSubscriptions={() => {
           setActiveTab('subscriptions');
           window.scrollTo({ top: 0, behavior: 'smooth' });
