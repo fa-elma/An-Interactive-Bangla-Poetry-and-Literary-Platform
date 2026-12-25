@@ -9,6 +9,118 @@ export function createOrderId() {
   return `SK-${String(Date.now()).slice(-6)}`;
 }
 
+export function createSubscriptionId() {
+  return `SUB-${String(Date.now()).slice(-6)}`;
+}
+
+export const SUBSCRIPTION_PLANS = [
+  {
+    id: 'weekly',
+    name: 'সাপ্তাহিক পাঠক পাস',
+    englishName: 'Weekly Pass',
+    billingCycle: 'সাপ্তাহিক',
+    durationDays: 7,
+    durationLabel: '৭ দিন',
+    price: 49,
+    originalPrice: 70,
+    discountPercent: 10,
+    freeDelivery: false,
+    badge: 'দ্রুত শুরু',
+    tagline: 'স্বল্প সময়ের জন্য পূর্ণাঙ্গ সাহিত্য পাঠের অভিজ্ঞতা নিন',
+    accentColor: '#1F4E5B',
+    features: [
+      'সকল কবিতা, পত্র, গল্প ও বইয়ের অধ্যায়ে অসীম পাঠ',
+      'গ্রন্থবিপণিতে প্রতিটি বই ক্রয়ে ১০% সদস্য ছাড়',
+      'শ্রুতিপাঠ (Audio Recitation) ও বুকমার্ক সংরক্ষণ',
+      'প্রোফাইলে ‘সাপ্তাহিক পাঠক’ সদস্য ব্যাজ',
+    ],
+  },
+  {
+    id: 'monthly',
+    name: 'মাসিক সাহিত্যিক সদস্যপদ',
+    englishName: 'Monthly Membership',
+    billingCycle: 'মাসিক',
+    durationDays: 30,
+    durationLabel: '৩০ দিন',
+    price: 149,
+    originalPrice: 210,
+    discountPercent: 15,
+    freeDelivery: false,
+    popular: true,
+    badge: 'সবচেয়ে জনপ্রিয়',
+    tagline: 'নিয়মিত পাঠক ও উদীয়মান লেখকদের সেরা পছন্দ',
+    accentColor: '#9E2A2B',
+    features: [
+      'মাসব্যাপী সকল নির্বাচিত ও প্রিমিয়াম সাহিত্য পাঠ',
+      'গ্রন্থবিপণিতে সকল বই ক্রয়ে ১৫% বিশেষ সদস্য ছাড়',
+      'লেখক প্যানেলে অগ্রাধিকার প্রকাশনা ও ‘বিশেষ সদস্য’ ব্যাজ',
+      'নতুন লেখা ও বইয়ের সাপ্তাহিক সংকলন নোটিফিকেশন',
+      'কবিতা ও গল্পে সীমাহীন বুকমার্ক ও নোট সংরক্ষণ',
+    ],
+  },
+  {
+    id: 'yearly',
+    name: 'বাৎসরিক পৃষ্ঠপোষক পাস',
+    englishName: 'Yearly Patron Pass',
+    billingCycle: 'বাৎসরিক',
+    durationDays: 365,
+    durationLabel: '৩৬৫ দিন',
+    price: 1199,
+    originalPrice: 1788,
+    discountPercent: 25,
+    freeDelivery: true,
+    badge: '৩৩% সাশ্রয় • সেরা মান',
+    tagline: 'সারা বছর জুড়ে ফ্রি ডেলিভারি ও সর্বোচ্চ বই ছাড়',
+    accentColor: '#2E5A44',
+    features: [
+      'সারা বছর সকল প্রিমিয়াম রচনা ও ই-বুক পাঠে পূর্ণ অধিকার',
+      'গ্রন্থবিপণিতে সকল বই ক্রয়ে ২৫% সর্বোচ্চ সদস্য ছাড়',
+      'সকল বইয়ের অর্ডারে সারাদেশে ফ্রি কুরিয়ার ডেলিভারি',
+      'অমর একুশে বইমেলা সংস্করণে অগ্রিম সংগ্রহের সুযোগ',
+      'প্রোফাইলে স্বর্ণালী ‘বর্ষসেরা পৃষ্ঠপোষক’ ব্যাজ',
+    ],
+  },
+];
+
+export const INITIAL_SUBSCRIPTIONS = [
+  {
+    id: 'SUB-802415',
+    userId: 'user-reader-1',
+    userName: 'তানভীর আহমেদ',
+    userEmail: 'tanvir@sahityakanon.com',
+    planId: 'yearly',
+    planName: 'বাৎসরিক পৃষ্ঠপোষক পাস',
+    billingCycle: 'বাৎসরিক',
+    price: 1199,
+    discountPercent: 25,
+    freeDelivery: true,
+    paymentMethod: 'বিকাশ (bKash)',
+    transactionId: 'BK9X42PL10',
+    status: 'সক্রিয় (Active)',
+    startDate: '১ বৈশাখ ১৪৩৩',
+    endDate: '৩০ চৈত্র ১৪৩৩',
+    createdAt: '2026-04-14T10:30:00.000Z',
+  },
+  {
+    id: 'SUB-791104',
+    userId: 'user-writer-2',
+    userName: 'আরিফ চৌধুরী',
+    userEmail: 'arif@sahityakanon.com',
+    planId: 'monthly',
+    planName: 'মাসিক সাহিত্যিক সদস্যপদ',
+    billingCycle: 'মাসিক',
+    price: 149,
+    discountPercent: 15,
+    freeDelivery: false,
+    paymentMethod: 'নগদ (Nagad)',
+    transactionId: 'NG5581KL90',
+    status: 'সক্রিয় (Active)',
+    startDate: '১ কার্তিক ১৪৩৩',
+    endDate: '৩০ কার্তিক ১৪৩৩',
+    createdAt: '2026-10-18T14:20:00.000Z',
+  },
+];
+
 export const CATEGORIES = [
   { id: 'all', label: 'সকল রচনা', icon: 'Sparkles', countLabel: 'সব' },
   { id: 'কবিতা', label: 'কবিতা', icon: 'Feather', description: 'ছন্দ, অনুভূতি ও শব্দের শিল্পকলা' },

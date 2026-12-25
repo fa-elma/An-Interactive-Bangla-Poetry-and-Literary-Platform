@@ -50,11 +50,18 @@ Readers can explore Bangla poetry (*কবিতা*), epistolary letters (*প�
   - Delivery zone calculation (Inside Dhaka `৳ 60` / Outside Dhaka `৳ 100`).
   - Payment options: Cash on Delivery, bKash, and Nagad, generating an instant order receipt and saving orders to D1.
 
-### 4. Secured Admin Panel (`AdminDashboard.jsx`)
+### 4. Weekly, Monthly & Yearly Subscriptions (`SubscriptionSection.jsx`)
+- **Three Membership Plans:**
+  - **Weekly Reader Pass (`সাপ্তাহিক পাঠক পাস`):** `৳ 49 / 7 days` — 10% member discount on bookshop orders.
+  - **Monthly Literary Membership (`মাসিক সাহিত্যিক সদস্যপদ`):** `৳ 149 / 30 days` — 15% member discount & priority author publishing.
+  - **Yearly Patron Pass (`বাৎসরিক পৃষ্ঠপোষক পাস`):** `৳ 1,199 / 365 days` — 25% member discount & free nationwide delivery on book orders.
+- **Integrated Cart Perks & Checkout:** Supports bKash, Nagad, Rocket, and Card payment inputs, generates an instant membership receipt, persists subscriptions to D1, and automatically applies member discounts and free delivery inside `CartDrawer.jsx`.
+
+### 5. Secured Admin Panel (`AdminDashboard.jsx`)
 - **Role-Protected Access Gate:** Requires signing in with an account where `role === 'admin'`. Standard writer accounts are blocked from administrative access.
 - **Content Moderation:** View all works, toggle **Featured** status (highlighted in the Hero section), **Approve/Hide** works, preview, or delete entries.
 - **Bookstore Inventory:** Add new books directly to the store catalog or remove existing ones.
-- **Order Management:** Update customer order statuses (`প্রক্রিয়াধীন`, `প্যাকেজিং চলছে`, `কুরিয়ারে পাঠানো হয়েছে`, `ডেলিভারি সম্পন্ন`, `বাতিল`) with live reflection in the customer order modal.
+- **Order & Subscription Management:** Update customer order statuses (`প্রক্রিয়াধীন`, `প্যাকেজিং চলছে`, `কুরিয়ারে পাঠানো হয়েছে`, `ডেলিভারি সম্পন্ন`, `বাতিল`) and manage member subscriptions (`সক্রিয়`, `মেয়াদোত্তীর্ণ`, `বাতিল`) with revenue KPI tracking.
 - **User Role Control:** Promote/demote users between `writer` and `admin`, or remove accounts.
 - **Database Utilities:** Export the full database state as a JSON backup or reset to initial seed data.
 
@@ -101,7 +108,7 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                         Browser (React 19 SPA)                          │
 │  • Hero & Literary Feed   • ReaderModal   • Bookshop & CartDrawer       │
-│  • AuthModal (Hamburger)  • SubmitWork    • AdminDashboard              │
+│  • Subscriptions (W/M/Y)  • SubmitWork    • AdminDashboard              │
 └───────────────────────────────┬─────────────────────────────────────────┘
                                 │
              Static Assets      │     API Requests (/api/*)
@@ -109,7 +116,7 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
                                 ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                   Cloudflare Worker (worker/index.js)                   │
-│  • GET  /api/db             → Fetch users, works, books, orders         │
+│  • GET  /api/db             → Fetch users, works, books, orders, subs   │
 │  • POST /api/db/sync        → Batch sync state changes to D1            │
 │  • POST /api/db/reset       → Reset D1 tables to seed data              │
 │  • POST /api/auth/login     → Verify email & password against D1        │
@@ -121,7 +128,7 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
                                 ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                  Cloudflare D1 Database (sahityakanon-db)               │
-│  Tables:  users  |  works  |  books  |  orders                          │
+│  Tables:  users  |  works  |  books  |  orders  |  subscriptions        │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -151,16 +158,17 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
 
 ## Database Schema & API Endpoints
 
-### D1 Tables (`migrations/0001_init.sql`)
+### D1 Tables (`migrations/0001_init.sql`, `migrations/0002_subscriptions.sql`)
 - **`users`**: `id`, `name`, `email` (unique), `password`, `role` (`admin` | `writer`), `bio`, `joined_date`
 - **`works`**: `id`, `title`, `author`, `author_id`, `author_email`, `author_role`, `category`, `recipient`, `location_date`, `book_price`, `publisher`, `pages`, `date`, `read_time`, `likes`, `views`, `featured`, `status` (`approved` | `hidden`), `is_user_submitted`, `tags_json`, `cover_image`, `excerpt`, `content`, `comments_json`, `sort_order`
 - **`books`**: `id`, `title`, `author`, `category`, `price`, `original_price`, `rating`, `reviews_count`, `publisher`, `pages`, `edition`, `binding`, `badge`, `accent_color`, `cover_image`, `description`, `excerpt`, `in_stock`, `is_user_submitted`, `sort_order`
 - **`orders`**: `order_id`, `date`, `customer_name`, `phone`, `address`, `payment_method`, `status`, `items_json`, `subtotal`, `discount_amount`, `delivery_charge`, `grand_total`, `sort_order`
+- **`subscriptions`**: `id`, `user_id`, `user_name`, `user_email`, `plan_id`, `plan_name`, `billing_cycle`, `price`, `discount_percent`, `free_delivery`, `payment_method`, `transaction_id`, `status`, `start_date`, `end_date`, `created_at`, `sort_order`
 
 ### Worker API Endpoints (`worker/index.js`)
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/db` | Initializes/seeds D1 if empty and returns `users`, `works`, `books`, `orders` |
+| `GET` | `/api/db` | Initializes/seeds D1 if empty and returns `users`, `works`, `books`, `orders`, `subscriptions` |
 | `POST` | `/api/db/sync` | Atomically syncs updated collections to D1 using `db.batch()` |
 | `POST` | `/api/db/reset` | Resets all D1 tables back to the initial seed dataset |
 | `POST` | `/api/auth/login` | Authenticates user email and password against D1 |
@@ -172,7 +180,8 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
 
 ```text
 ├── migrations/
-│   └── 0001_init.sql              # D1 SQLite database schema
+│   ├── 0001_init.sql              # D1 SQLite core schema
+│   └── 0002_subscriptions.sql     # D1 SQLite subscriptions table migration
 ├── public/
 │   └── favicon.svg                # Platform SVG icon
 ├── server/                        # Standalone local Node JSON fallback server
@@ -191,6 +200,7 @@ Configured in `index.html` (via Google Fonts) and `src/index.css`:
 │   │   ├── OrdersModal.jsx        # Customer order status tracker
 │   │   ├── ReaderModal.jsx        # Customizable reader + audio + comments
 │   │   ├── SubmitWorkSection.jsx  # Authenticated submission form + live preview
+│   │   ├── SubscriptionSection.jsx # Weekly, Monthly & Yearly membership checkout
 │   │   └── WorkCard.jsx           # Poetry, letter, story & book cards
 │   ├── data/
 │   │   └── literaryData.js        # Initial works, books, users & Bangla helpers

@@ -11,6 +11,7 @@ import {
   CreditCard,
   ArrowRight,
   ArrowLeft,
+  Crown,
 } from 'lucide-react';
 import { toBanglaNumber, createOrderId } from '../data/literaryData';
 
@@ -22,6 +23,8 @@ export default function CartDrawer({
   onRemoveItem,
   onClearCart,
   onPlaceOrder,
+  activeSubscription,
+  onGoToSubscriptions,
 }) {
   const [step, setStep] = useState('cart'); // 'cart' | 'checkout' | 'success'
   const [couponInput, setCouponInput] = useState('');
@@ -40,10 +43,23 @@ export default function CartDrawer({
   if (!isOpen) return null;
 
   const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const discountAmount = appliedCoupon
+  const couponDiscount = appliedCoupon
     ? Math.round((subtotal * appliedCoupon.percent) / 100)
     : 0;
-  const deliveryCharge = cart.length > 0 ? (deliveryZone === 'inside' ? 60 : 100) : 0;
+  const memberDiscountPercent = activeSubscription?.discountPercent || 0;
+  const memberDiscount = memberDiscountPercent
+    ? Math.round(((subtotal - couponDiscount) * memberDiscountPercent) / 100)
+    : 0;
+  const discountAmount = couponDiscount + memberDiscount;
+  const hasFreeDelivery = Boolean(activeSubscription?.freeDelivery);
+  const deliveryCharge =
+    cart.length > 0
+      ? hasFreeDelivery
+        ? 0
+        : deliveryZone === 'inside'
+        ? 60
+        : 100
+      : 0;
   const grandTotal = Math.max(0, subtotal - discountAmount + deliveryCharge);
 
   const handleApplyCoupon = (e) => {
@@ -277,21 +293,66 @@ export default function CartDrawer({
                     </div>
                   </div>
 
+                  {/* Membership Perk Banner inside Cart */}
+                  {activeSubscription ? (
+                    <div className="p-3.5 rounded-2xl bg-[#2E5A44]/12 border border-[#2E5A44]/30 flex items-center justify-between gap-2 text-xs text-[#2E5A44] font-bold">
+                      <span className="flex items-center gap-1.5">
+                        <Crown className="w-4 h-4 text-[#B45309] shrink-0" />
+                        <span>
+                          {activeSubscription.billingCycle} সদস্য সুবিধা: {toBanglaNumber(activeSubscription.discountPercent)}% ছাড়
+                          {hasFreeDelivery ? ' ও ফ্রি ডেলিভারি' : ''}
+                        </span>
+                      </span>
+                      <span>সক্রিয় ✓</span>
+                    </div>
+                  ) : (
+                    onGoToSubscriptions && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleCloseDrawer();
+                          onGoToSubscriptions();
+                        }}
+                        className="w-full p-3 rounded-2xl bg-[#FCF7EB] border border-dashed border-[#C89D54] flex items-center justify-between gap-2 text-xs font-bold text-[#78350F] hover:bg-[#F5E8C7]/60 transition-colors cursor-pointer"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Crown className="w-4 h-4 text-[#9E2A2B] shrink-0" />
+                          <span>সদস্যপদ নিলে ২৫% পর্যন্ত বই ছাড় ও ফ্রি ডেলিভারি!</span>
+                        </span>
+                        <span className="text-[#9E2A2B] underline shrink-0">প্ল্যান দেখুন</span>
+                      </button>
+                    )
+                  )}
+
                   {/* Cost Breakdown */}
                   <div className="p-4 rounded-2xl bg-[#F3ECE1] border border-[#DFC9A6] space-y-2 text-sm">
                     <div className="flex justify-between text-[#4A423B]">
                       <span>বইয়ের মোট মূল্য:</span>
                       <span className="font-bold">৳ {toBanglaNumber(subtotal)}</span>
                     </div>
-                    {discountAmount > 0 && (
+                    {couponDiscount > 0 && (
                       <div className="flex justify-between text-[#2E5A44] font-semibold">
                         <span>কুপন ছাড় ({appliedCoupon?.code}):</span>
-                        <span>- ৳ {toBanglaNumber(discountAmount)}</span>
+                        <span>- ৳ {toBanglaNumber(couponDiscount)}</span>
+                      </div>
+                    )}
+                    {memberDiscount > 0 && (
+                      <div className="flex justify-between text-[#2E5A44] font-semibold">
+                        <span>
+                          সদস্য ছাড় ({activeSubscription?.billingCycle} {toBanglaNumber(memberDiscountPercent)}%):
+                        </span>
+                        <span>- ৳ {toBanglaNumber(memberDiscount)}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-[#4A423B]">
                       <span>কুরিয়ার ডেলিভারি চার্জ:</span>
-                      <span className="font-bold">৳ {toBanglaNumber(deliveryCharge)}</span>
+                      <span className="font-bold">
+                        {hasFreeDelivery ? (
+                          <span className="text-[#2E5A44]">ফ্রি (বাৎসরিক সদস্য)</span>
+                        ) : (
+                          `৳ ${toBanglaNumber(deliveryCharge)}`
+                        )}
+                      </span>
                     </div>
                     <div className="pt-2 border-t border-[#D8CBB8] flex justify-between font-heading text-lg font-extrabold text-[#9E2A2B]">
                       <span>সর্বমোট প্রদেয়:</span>

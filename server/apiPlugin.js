@@ -5,6 +5,7 @@ import {
   INITIAL_WORKS,
   INITIAL_BOOKS,
   INITIAL_USERS,
+  INITIAL_SUBSCRIPTIONS,
 } from '../src/data/literaryData.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -22,6 +23,7 @@ function getSeedData() {
     users: INITIAL_USERS,
     works: INITIAL_WORKS.map((w) => ({ ...w, status: 'approved' })),
     books: INITIAL_BOOKS.map((b) => ({ ...b, inStock: true })),
+    subscriptions: INITIAL_SUBSCRIPTIONS,
     orders: [
       {
         orderId: 'SK-104829',
@@ -158,6 +160,9 @@ export async function handleApiRequest(req, res, next) {
       works: Array.isArray(body.works) ? body.works : current.works,
       books: Array.isArray(body.books) ? body.books : current.books,
       orders: Array.isArray(body.orders) ? body.orders : current.orders,
+      subscriptions: Array.isArray(body.subscriptions)
+        ? body.subscriptions
+        : current.subscriptions,
     });
     sendJson(res, 200, { ok: true, meta: updated.meta });
     return true;

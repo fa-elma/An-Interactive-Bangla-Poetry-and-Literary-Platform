@@ -2,6 +2,7 @@ import {
   INITIAL_WORKS,
   INITIAL_BOOKS,
   INITIAL_USERS,
+  INITIAL_SUBSCRIPTIONS,
 } from '../src/data/literaryData.js';
 
 const DEFAULT_ORDERS = [
@@ -129,6 +130,25 @@ async function ensureSchema(db) {
       grand_total INTEGER NOT NULL DEFAULT 0,
       sort_order INTEGER NOT NULL DEFAULT 0
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      user_name TEXT NOT NULL,
+      user_email TEXT NOT NULL,
+      plan_id TEXT NOT NULL,
+      plan_name TEXT NOT NULL,
+      billing_cycle TEXT NOT NULL,
+      price INTEGER NOT NULL,
+      discount_percent INTEGER NOT NULL DEFAULT 0,
+      free_delivery INTEGER NOT NULL DEFAULT 0,
+      payment_method TEXT NOT NULL,
+      transaction_id TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'সক্রিয় (Active)',
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0
+    )`),
   ]);
 }
 
@@ -229,6 +249,36 @@ function buildOrderInsertStmt(db, o, index) {
     );
 }
 
+function buildSubscriptionInsertStmt(db, s, index) {
+  return db
+    .prepare(
+      `INSERT INTO subscriptions (
+        id, user_id, user_name, user_email, plan_id, plan_name, billing_cycle,
+        price, discount_percent, free_delivery, payment_method, transaction_id,
+        status, start_date, end_date, created_at, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      String(s.id),
+      String(s.userId || ''),
+      String(s.userName || ''),
+      String(s.userEmail || '').toLowerCase(),
+      String(s.planId || 'monthly'),
+      String(s.planName || ''),
+      String(s.billingCycle || 'মাসিক'),
+      Number(s.price || 0),
+      Number(s.discountPercent || 0),
+      s.freeDelivery ? 1 : 0,
+      String(s.paymentMethod || 'বিকাশ (bKash)'),
+      String(s.transactionId || ''),
+      String(s.status || 'সক্রিয় (Active)'),
+      String(s.startDate || ''),
+      String(s.endDate || ''),
+      String(s.createdAt || new Date().toISOString()),
+      index
+    );
+}
+
 async function seedIfEmpty(db, forceReset = false) {
   await ensureSchema(db);
   if (forceReset) {
@@ -237,6 +287,7 @@ async function seedIfEmpty(db, forceReset = false) {
       db.prepare('DELETE FROM works'),
       db.prepare('DELETE FROM books'),
       db.prepare('DELETE FROM orders'),
+      db.prepare('DELETE FROM subscriptions'),
       ...INITIAL_USERS.map((u) =>
         db
           .prepare(
@@ -247,6 +298,7 @@ async function seedIfEmpty(db, forceReset = false) {
       ...INITIAL_WORKS.map((w, i) => buildWorkInsertStmt(db, { ...w, status: 'approved' }, i)),
       ...INITIAL_BOOKS.map((b, i) => buildBookInsertStmt(db, { ...b, inStock: true }, i)),
       ...DEFAULT_ORDERS.map((o, i) => buildOrderInsertStmt(db, o, i)),
+      ...INITIAL_SUBSCRIPTIONS.map((s, i) => buildSubscriptionInsertStmt(db, s, i)),
     ];
     await db.batch(stmts);
     return;
@@ -265,18 +317,27 @@ async function seedIfEmpty(db, forceReset = false) {
       ...INITIAL_WORKS.map((w, i) => buildWorkInsertStmt(db, { ...w, status: 'approved' }, i)),
       ...INITIAL_BOOKS.map((b, i) => buildBookInsertStmt(db, { ...b, inStock: true }, i)),
       ...DEFAULT_ORDERS.map((o, i) => buildOrderInsertStmt(db, o, i)),
+      ...INITIAL_SUBSCRIPTIONS.map((s, i) => buildSubscriptionInsertStmt(db, s, i)),
     ];
     await db.batch(stmts);
+  } else {
+    const subCount = await db.prepare('SELECT COUNT(*) AS cnt FROM subscriptions').first();
+    if (!subCount || subCount.cnt === 0) {
+      await db.batch(
+        INITIAL_SUBSCRIPTIONS.map((s, i) => buildSubscriptionInsertStmt(db, s, i))
+      );
+    }
   }
 }
 
 async function fetchAllFromDb(db) {
   await seedIfEmpty(db, false);
-  const [usersRes, worksRes, booksRes, ordersRes] = await db.batch([
+  const [usersRes, worksRes, booksRes, ordersRes, subsRes] = await db.batch([
     db.prepare('SELECT id, name, email, role, bio, joined_date FROM users'),
     db.prepare('SELECT * FROM works ORDER BY sort_order ASC'),
     db.prepare('SELECT * FROM books ORDER BY sort_order ASC'),
     db.prepare('SELECT * FROM orders ORDER BY sort_order ASC'),
+    db.prepare('SELECT * FROM subscriptions ORDER BY sort_order ASC'),
   ]);
 
   const users = (usersRes.results || []).map((u) => ({
@@ -352,7 +413,26 @@ async function fetchAllFromDb(db) {
     grandTotal: o.grand_total,
   }));
 
-  return { users, works, books, orders };
+  const subscriptions = (subsRes.results || []).map((s) => ({
+    id: s.id,
+    userId: s.user_id,
+    userName: s.user_name,
+    userEmail: s.user_email,
+    planId: s.plan_id,
+    planName: s.plan_name,
+    billingCycle: s.billing_cycle,
+    price: s.price,
+    discountPercent: s.discount_percent,
+    freeDelivery: Boolean(s.free_delivery),
+    paymentMethod: s.payment_method,
+    transactionId: s.transaction_id,
+    status: s.status,
+    startDate: s.start_date,
+    endDate: s.end_date,
+    createdAt: s.created_at,
+  }));
+
+  return { users, works, books, orders, subscriptions };
 }
 
 export default {
@@ -435,6 +515,13 @@ export default {
           stmts.push(db.prepare('DELETE FROM orders'));
           body.orders.forEach((o, i) => {
             stmts.push(buildOrderInsertStmt(db, o, i));
+          });
+        }
+
+        if (Array.isArray(body.subscriptions)) {
+          stmts.push(db.prepare('DELETE FROM subscriptions'));
+          body.subscriptions.forEach((s, i) => {
+            stmts.push(buildSubscriptionInsertStmt(db, s, i));
           });
         }
 

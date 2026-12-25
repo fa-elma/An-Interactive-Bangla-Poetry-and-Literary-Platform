@@ -14,6 +14,7 @@ import {
   LogIn,
   LogOut,
   UserPlus,
+  Crown,
 } from 'lucide-react';
 import { toBanglaNumber } from '../data/literaryData';
 
@@ -27,6 +28,7 @@ export default function Navbar({
   ordersCount,
   onOpenOrders,
   currentUser,
+  activeSubscription,
   onOpenAuth,
   onLogout,
 }) {
@@ -34,11 +36,17 @@ export default function Navbar({
 
   const navItems = [
     { id: 'explore', label: 'সাহিত্য পাঠশালা', icon: BookOpen },
-    { id: 'bookshop', label: 'গ্রন্থবিপণি (বই কিনুন)', icon: Library },
-    { id: 'submit', label: 'লেখা সাবমিট করুন', icon: PenTool },
+    { id: 'bookshop', label: 'গ্রন্থবিপণি', icon: Library },
+    {
+      id: 'subscriptions',
+      label: 'সদস্যপদ',
+      icon: Crown,
+      badge: activeSubscription ? 'সক্রিয়' : null,
+    },
+    { id: 'submit', label: 'লেখা সাবমিট', icon: PenTool },
     {
       id: 'bookmarks',
-      label: 'সংরক্ষিত পাঠ',
+      label: 'সংরক্ষিত',
       icon: Bookmark,
       badge: bookmarksCount > 0 ? toBanglaNumber(bookmarksCount) : null,
     },
@@ -234,6 +242,29 @@ export default function Navbar({
                       {currentUser.role === 'admin' ? '🛡️ অ্যাডমিন' : '✍️ লেখক'}
                     </span>
                   </div>
+                  {activeSubscription ? (
+                    <button
+                      onClick={() => handleNavClick('subscriptions')}
+                      className="w-full py-1.5 px-2.5 rounded-lg bg-[#2E5A44]/15 text-[#2E5A44] text-xs font-bold flex items-center justify-between cursor-pointer"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Crown className="w-3.5 h-3.5" />
+                        <span>{activeSubscription.billingCycle} সদস্যপদ সক্রিয়</span>
+                      </span>
+                      <span>দেখুন →</span>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleNavClick('subscriptions')}
+                      className="w-full py-1.5 px-2.5 rounded-lg bg-[#9E2A2B]/10 text-[#9E2A2B] text-xs font-bold flex items-center justify-between cursor-pointer"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Crown className="w-3.5 h-3.5" />
+                        <span>সাপ্তাহিক / মাসিক / বাৎসরিক সদস্য হোন</span>
+                      </span>
+                      <span>→</span>
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);

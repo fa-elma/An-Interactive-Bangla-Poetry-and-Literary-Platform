@@ -19,6 +19,7 @@ import {
   Lock,
   Mail,
   AlertCircle,
+  Crown,
 } from 'lucide-react';
 import {
   BOOK_GENRES,
@@ -33,6 +34,7 @@ export default function AdminDashboard({
   books,
   orders,
   users,
+  subscriptions = [],
   dbConnected,
   onToggleFeaturedWork,
   onToggleApproveWork,
@@ -44,9 +46,11 @@ export default function AdminDashboard({
   onDeleteOrder,
   onToggleUserRole,
   onDeleteUser,
+  onUpdateSubscriptionStatus,
+  onDeleteSubscription,
   onResetDatabase,
 }) {
-  const [adminSubTab, setAdminSubTab] = useState('works'); // 'works' | 'books' | 'orders' | 'users'
+  const [adminSubTab, setAdminSubTab] = useState('works'); // 'works' | 'books' | 'orders' | 'subscriptions' | 'users'
   const [searchQuery, setSearchQuery] = useState('');
 
   // Secured Admin Login Form state
@@ -198,6 +202,14 @@ export default function AdminDashboard({
     0
   );
 
+  const activeSubsCount = subscriptions.filter((s) =>
+    s.status?.includes('সক্রিয়')
+  ).length;
+  const subRevenue = subscriptions.reduce(
+    (sum, s) => (s.status !== 'বাতিল (Cancelled)' ? sum + (Number(s.price) || 0) : sum),
+    0
+  );
+
   const handleExportDatabase = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -205,6 +217,7 @@ export default function AdminDashboard({
       works,
       books,
       orders,
+      subscriptions,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
@@ -307,7 +320,7 @@ export default function AdminDashboard({
       </div>
 
       {/* KPI Metrics Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
         <div className="p-5 rounded-2xl bg-[#FDFBF7] border border-[#E5DCCB] shadow-2xs">
           <div className="text-xs font-bold text-[#6E655F]">মোট সাহিত্য রচনা</div>
           <div className="font-heading text-3xl font-extrabold text-[#9E2A2B] mt-1">
@@ -344,7 +357,17 @@ export default function AdminDashboard({
           </div>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#FDFBF7] border border-[#E5DCCB] shadow-2xs col-span-2 sm:col-span-1">
+        <div className="p-5 rounded-2xl bg-[#FDFBF7] border border-[#E5DCCB] shadow-2xs">
+          <div className="text-xs font-bold text-[#6E655F]">সক্রিয় সাবস্ক্রিপশন</div>
+          <div className="font-heading text-3xl font-extrabold text-[#9E2A2B] mt-1">
+            {toBanglaNumber(activeSubsCount)} জন
+          </div>
+          <div className="text-[11px] text-[#2E5A44] mt-1 font-semibold">
+            আয়: ৳ {toBanglaNumber(subRevenue)}
+          </div>
+        </div>
+
+        <div className="p-5 rounded-2xl bg-[#FDFBF7] border border-[#E5DCCB] shadow-2xs">
           <div className="text-xs font-bold text-[#6E655F]">নিবন্ধিত লেখক ও পাঠক</div>
           <div className="font-heading text-3xl font-extrabold text-[#1E1B18] mt-1">
             {toBanglaNumber(users.length)} জন
@@ -370,6 +393,11 @@ export default function AdminDashboard({
             id: 'orders',
             label: `বইয়ের অর্ডারসমূহ (${toBanglaNumber(orders.length)})`,
             icon: ShoppingBag,
+          },
+          {
+            id: 'subscriptions',
+            label: `সাবস্ক্রিপশন (${toBanglaNumber(subscriptions.length)})`,
+            icon: Crown,
           },
           {
             id: 'users',
@@ -820,7 +848,88 @@ export default function AdminDashboard({
         </div>
       )}
 
-      {/* TAB 4: Manage Registered Users */}
+      {/* TAB 4: Manage Member Subscriptions */}
+      {adminSubTab === 'subscriptions' && (
+        <div className="rounded-2xl bg-[#FDFBF7] border border-[#E5DCCB] p-6 space-y-5 shadow-2xs">
+          <div>
+            <h2 className="font-heading text-xl font-bold text-[#1E1B18]">
+              সদস্যপদ ও সাবস্ক্রিপশন তালিকা (সাপ্তাহিক / মাসিক / বাৎসরিক)
+            </h2>
+            <p className="text-xs text-[#6E655F]">
+              সকল সদস্যের সাপ্তাহিক, মাসিক ও বাৎসরিক সাবস্ক্রিপশন এবং পেমেন্ট তথ্য এখান থেকে নিয়ন্ত্রণ করুন।
+            </p>
+          </div>
+
+          {subscriptions.length === 0 ? (
+            <p className="text-center py-10 text-sm text-[#6E655F]">
+              এখনো কোনো সাবস্ক্রিপশন রেকর্ড নেই।
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {subscriptions.map((sub) => (
+                <div
+                  key={sub.id}
+                  className="p-5 rounded-2xl bg-[#FAF6F0] border border-[#DFC9A6] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-bold text-xs px-2.5 py-0.5 rounded bg-[#1F4E5B] text-white">
+                        #{sub.id}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#9E2A2B]/12 text-[#9E2A2B] text-xs font-bold">
+                        {sub.billingCycle}
+                      </span>
+                      <span className="text-xs text-[#6E655F]">
+                        {sub.startDate} — {sub.endDate}
+                      </span>
+                    </div>
+                    <div className="font-heading text-base font-bold text-[#1E1B18]">
+                      {sub.planName} • {sub.userName} ({sub.userEmail})
+                    </div>
+                    <div className="text-xs text-[#4A423B]">
+                      পেমেন্ট: {sub.paymentMethod} • TxID:{' '}
+                      <span className="font-mono font-semibold">{sub.transactionId}</span> • বই ছাড়:{' '}
+                      {toBanglaNumber(sub.discountPercent)}%
+                      {sub.freeDelivery ? ' + ফ্রি ডেলিভারি' : ''}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 border-t lg:border-t-0 pt-3 lg:pt-0 border-[#E5DCCB]">
+                    <div className="text-right mr-2">
+                      <span className="text-[11px] text-[#6E655F] block">প্যাকেজ মূল্য</span>
+                      <span className="font-heading text-xl font-extrabold text-[#9E2A2B]">
+                        ৳ {toBanglaNumber(sub.price)}
+                      </span>
+                    </div>
+
+                    <select
+                      value={sub.status || 'সক্রিয় (Active)'}
+                      onChange={(e) =>
+                        onUpdateSubscriptionStatus(sub.id, e.target.value)
+                      }
+                      className="px-3.5 py-2 rounded-xl border border-[#C89D54] bg-white text-xs font-bold text-[#1E1B18] focus:outline-none focus:border-[#9E2A2B]"
+                    >
+                      <option value="সক্রিয় (Active)">✅ সক্রিয় (Active)</option>
+                      <option value="মেয়াদোত্তীর্ণ (Expired)">⏳ মেয়াদোত্তীর্ণ (Expired)</option>
+                      <option value="বাতিল (Cancelled)">❌ বাতিল (Cancelled)</option>
+                    </select>
+
+                    <button
+                      onClick={() => onDeleteSubscription(sub.id)}
+                      title="সাবস্ক্রিপশন মুছে ফেলুন"
+                      className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 5: Manage Registered Users */}
       {adminSubTab === 'users' && (
         <div className="rounded-2xl bg-[#FDFBF7] border border-[#E5DCCB] p-6 space-y-5 shadow-2xs">
           <div>

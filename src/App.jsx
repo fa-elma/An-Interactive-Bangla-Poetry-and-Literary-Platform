@@ -25,11 +25,13 @@ import CartDrawer from './components/CartDrawer';
 import OrdersModal from './components/OrdersModal';
 import AuthModal from './components/AuthModal';
 import AdminDashboard from './components/AdminDashboard';
+import SubscriptionSection from './components/SubscriptionSection';
 import Footer from './components/Footer';
 import {
   INITIAL_WORKS,
   INITIAL_BOOKS,
   INITIAL_USERS,
+  INITIAL_SUBSCRIPTIONS,
   FEATURED_AUTHORS,
   toBanglaNumber,
 } from './data/literaryData';
@@ -69,6 +71,15 @@ export default function App() {
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
+    }
+  });
+
+  const [subscriptions, setSubscriptions] = useState(() => {
+    try {
+      const saved = localStorage.getItem('sahityakanon_subscriptions_v1');
+      return saved ? JSON.parse(saved) : INITIAL_SUBSCRIPTIONS;
+    } catch {
+      return INITIAL_SUBSCRIPTIONS;
     }
   });
 
@@ -138,6 +149,7 @@ export default function App() {
         if (Array.isArray(data.works) && data.works.length > 0) setWorks(data.works);
         if (Array.isArray(data.books) && data.books.length > 0) setBooks(data.books);
         if (Array.isArray(data.orders)) setOrders(data.orders);
+        if (Array.isArray(data.subscriptions)) setSubscriptions(data.subscriptions);
         setDbConnected(true);
         initialLoadCompleted.current = true;
       })
@@ -155,6 +167,7 @@ export default function App() {
     localStorage.setItem('sahityakanon_works_v1', JSON.stringify(works));
     localStorage.setItem('sahityakanon_books_v1', JSON.stringify(books));
     localStorage.setItem('sahityakanon_orders_v1', JSON.stringify(orders));
+    localStorage.setItem('sahityakanon_subscriptions_v1', JSON.stringify(subscriptions));
 
     if (!initialLoadCompleted.current) return;
     if (skipNextSyncRef.current) {
@@ -164,13 +177,13 @@ export default function App() {
     fetch('/api/db/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ users, works, books, orders }),
+      body: JSON.stringify({ users, works, books, orders, subscriptions }),
     })
       .then((r) => {
         if (r.ok) setDbConnected(true);
       })
       .catch(() => {});
-  }, [users, works, books, orders]);
+  }, [users, works, books, orders, subscriptions]);
 
   useEffect(() => {
     if (currentUser) {
@@ -469,6 +482,50 @@ export default function App() {
     setUsers((prev) => prev.filter((u) => u.id !== userId));
   };
 
+  // Subscription Handlers
+  const activeSubscription = useMemo(() => {
+    if (!currentUser) return null;
+    return (
+      subscriptions.find(
+        (s) =>
+          (s.userEmail?.toLowerCase() === currentUser.email?.toLowerCase() ||
+            s.userId === currentUser.id) &&
+          s.status?.includes('সক্রিয়')
+      ) || null
+    );
+  }, [subscriptions, currentUser]);
+
+  const handleSubscribe = (newSub) => {
+    setSubscriptions((prev) => [
+      newSub,
+      ...prev.map((s) =>
+        (s.userEmail?.toLowerCase() === newSub.userEmail?.toLowerCase() ||
+          s.userId === newSub.userId) &&
+        s.status?.includes('সক্রিয়')
+          ? { ...s, status: 'পরিবর্তিত (Replaced)' }
+          : s
+      ),
+    ]);
+  };
+
+  const handleCancelSubscription = (subId) => {
+    setSubscriptions((prev) =>
+      prev.map((s) =>
+        s.id === subId ? { ...s, status: 'বাতিল (Cancelled)' } : s
+      )
+    );
+  };
+
+  const handleUpdateSubscriptionStatus = (subId, newStatus) => {
+    setSubscriptions((prev) =>
+      prev.map((s) => (s.id === subId ? { ...s, status: newStatus } : s))
+    );
+  };
+
+  const handleDeleteSubscription = (subId) => {
+    setSubscriptions((prev) => prev.filter((s) => s.id !== subId));
+  };
+
   const handleResetDatabase = async () => {
     try {
       const res = await fetch('/api/db/reset', { method: 'POST' });
@@ -478,6 +535,7 @@ export default function App() {
         setWorks(data.works || INITIAL_WORKS);
         setBooks(data.books || INITIAL_BOOKS);
         setOrders(data.orders || []);
+        setSubscriptions(data.subscriptions || INITIAL_SUBSCRIPTIONS);
         return;
       }
     } catch {
@@ -487,6 +545,7 @@ export default function App() {
     setWorks(INITIAL_WORKS);
     setBooks(INITIAL_BOOKS);
     setOrders([]);
+    setSubscriptions(INITIAL_SUBSCRIPTIONS);
   };
 
   // Handlers for Book Cart
@@ -570,6 +629,7 @@ export default function App() {
         ordersCount={orders.length}
         onOpenOrders={() => setIsOrdersOpen(true)}
         currentUser={currentUser}
+        activeSubscription={activeSubscription}
         onOpenAuth={(mode) => openAuthModal(mode)}
         onLogout={handleLogout}
       />
@@ -886,6 +946,21 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'subscriptions' && (
+          <SubscriptionSection
+            currentUser={currentUser}
+            subscriptions={subscriptions}
+            activeSubscription={activeSubscription}
+            onSubscribe={handleSubscribe}
+            onCancelSubscription={handleCancelSubscription}
+            onOpenAuth={(mode, msg) => openAuthModal(mode, msg)}
+            onNavigate={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
         {activeTab === 'submit' && (
           <SubmitWorkSection
             currentUser={currentUser}
@@ -965,6 +1040,7 @@ export default function App() {
             books={books}
             orders={orders}
             users={users}
+            subscriptions={subscriptions}
             dbConnected={dbConnected}
             onToggleFeaturedWork={handleToggleFeaturedWork}
             onToggleApproveWork={handleToggleApproveWork}
@@ -976,6 +1052,8 @@ export default function App() {
             onDeleteOrder={handleDeleteOrder}
             onToggleUserRole={handleToggleUserRole}
             onDeleteUser={handleDeleteUser}
+            onUpdateSubscriptionStatus={handleUpdateSubscriptionStatus}
+            onDeleteSubscription={handleDeleteSubscription}
             onResetDatabase={handleResetDatabase}
           />
         )}
@@ -1003,6 +1081,11 @@ export default function App() {
         onRemoveItem={handleRemoveCartItem}
         onClearCart={handleClearCart}
         onPlaceOrder={handlePlaceOrder}
+        activeSubscription={activeSubscription}
+        onGoToSubscriptions={() => {
+          setActiveTab('subscriptions');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
 
       {/* Completed Orders Modal */}

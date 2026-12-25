@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Mail,
   Library,
+  Crown,
 } from 'lucide-react';
 import { toBanglaNumber } from '../data/literaryData';
 
@@ -73,6 +74,14 @@ export default function HeroSection({
               >
                 <ShoppingBag className="w-5 h-5 text-[#F3C663]" />
                 <span>বই কিনুন</span>
+              </button>
+
+              <button
+                onClick={() => onNavigate('subscriptions')}
+                className="flex items-center gap-2 px-5 py-3.5 rounded-xl bg-[#2E5A44] hover:bg-[#234735] text-white font-semibold text-base shadow-sm transition-all cursor-pointer"
+              >
+                <Crown className="w-5 h-5 text-[#F3C663]" />
+                <span>সদস্যপদ নিন</span>
               </button>
             </div>
 
